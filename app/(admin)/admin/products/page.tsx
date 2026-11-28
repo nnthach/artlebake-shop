@@ -100,14 +100,17 @@ export default function AdminProductPage() {
   // delete
   const deleteProduct = async (id: string) => {
     try {
-      await fetch(`/api/admin/products/${id}/delete`, {
+      const response = await fetch(`/api/admin/products/${id}/delete`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
       });
+      if (!response.ok) throw new Error("Failed to delete product");
       fetchProducts(appliedFilter, page);
     } catch (error) {
       console.error(error);
-      alert("Failed to delete");
+      toast.error(
+        locale === "vi" ? "Không thể xóa sản phẩm" : "Failed to delete product",
+      );
     }
   };
 

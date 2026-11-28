@@ -59,6 +59,8 @@ Contract hiện có tại `app/routes/auth.py`, `app/core/cookies.py` và `app/s
 | Stores, staffs, users và reset password | `/stores`, `/staffs`, `/users`, `/roles`, `POST /users/{user_id}/reset-password` |
 | Upload trong form quản trị | `POST /uploads/images`, multipart có quyền admin |
 
+Product mutations có thể chuyển riêng qua Next.js proxy bằng biến server-only `FASTAPI_PRODUCT_WRITES_ENABLED=true` (mặc định tắt). Để giữ phạm vi hẹp, `FASTAPI_ADMIN_ENABLED` phải tắt; chỉ create/update/disable/restore/delete sản phẩm dùng FastAPI, còn đọc sản phẩm, admin domain khác và upload tiếp tục dùng handler cũ. Cần `FASTAPI_BASE_URL`, `FASTAPI_AUTH_ENABLED=true` và phiên admin FastAPI hợp lệ để proxy chuyển tiếp cookie/CSRF. Không fallback sang Supabase khi FastAPI lỗi. Trước khi bật, xác nhận cùng database bằng bằng chứng đã khử thông tin nhạy cảm và chỉ kiểm thử với dữ liệu tổng hợp trong môi trường non-production; lỗi 409 khi xóa sản phẩm được đơn tham chiếu phải hiển thị rõ trên trang quản trị.
+
 Dùng route và DTO tương ứng trong `app/routes` và `app/schemas` theo từng màn hình. Chuẩn hóa response `data/pagination`, trường tên đa ngôn ngữ, action disable/restore/delete, method PATCH và status khi danh mục đang được sử dụng. Kiểm tra dữ liệu dashboard theo khoảng ngày. Với lịch preorder, frontend có lời gọi `/api/admin/preorder-schedule` dạng số ít, nên cần đối chiếu payload từng action với `preorder_schedules.py` trước khi chuyển. Kiểm thử CRUD, quyền không đủ, filter/pagination và upload lỗi trên fixture test.
 
 ## Phase 6 — Vận hành và các khoảng trống

@@ -535,6 +535,18 @@ function errorResponse(error: unknown, adapter?: ResponseAdapter) {
   );
 }
 
+function isProductWriteRequest(request: Request, pathSegments: string[]) {
+  const method = request.method.toUpperCase();
+  const [resource, productId, action] = pathSegments;
+  if (resource !== "products") return false;
+  if (pathSegments.length === 1) return method === "POST";
+  if (!productId) return false;
+  if (pathSegments.length === 2) return method === "PUT";
+  if (pathSegments.length !== 3) return false;
+  if (action === "disabled" || action === "restore") return method === "PATCH";
+  return action === "delete" && method === "DELETE";
+}
+
 function numberValue(value: unknown) {
   const number = typeof value === "number" ? value : Number(value);
   return Number.isFinite(number) ? number : value;
@@ -781,8 +793,11 @@ export async function proxyFastApiAdminRequest(
   request: Request,
   pathSegments: string[],
 ) {
+  const productWriteEnabled =
+    process.env.FASTAPI_PRODUCT_WRITES_ENABLED === "true" &&
+    isProductWriteRequest(request, pathSegments);
   if (
-    process.env.FASTAPI_ADMIN_ENABLED !== "true" ||
+    (process.env.FASTAPI_ADMIN_ENABLED !== "true" && !productWriteEnabled) ||
     !process.env.FASTAPI_BASE_URL ||
     !isFastApiAuthEnabled()
   ) {

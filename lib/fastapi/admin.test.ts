@@ -8,10 +8,18 @@ const originalFetch = globalThis.fetch;
 const originalBaseUrl = process.env.FASTAPI_BASE_URL;
 const originalAdminEnabled = process.env.FASTAPI_ADMIN_ENABLED;
 const originalAuthEnabled = process.env.FASTAPI_AUTH_ENABLED;
+const originalProductWritesEnabled = process.env.FASTAPI_PRODUCT_WRITES_ENABLED;
 
 function configure() {
   process.env.FASTAPI_BASE_URL = "http://fastapi.test";
   process.env.FASTAPI_ADMIN_ENABLED = "true";
+  process.env.FASTAPI_AUTH_ENABLED = "true";
+}
+
+function configureProductWrites() {
+  process.env.FASTAPI_BASE_URL = "http://fastapi.test";
+  process.env.FASTAPI_ADMIN_ENABLED = "false";
+  process.env.FASTAPI_PRODUCT_WRITES_ENABLED = "true";
   process.env.FASTAPI_AUTH_ENABLED = "true";
 }
 
@@ -29,6 +37,9 @@ afterEach(() => {
   if (originalAuthEnabled === undefined)
     delete process.env.FASTAPI_AUTH_ENABLED;
   else process.env.FASTAPI_AUTH_ENABLED = originalAuthEnabled;
+  if (originalProductWritesEnabled === undefined)
+    delete process.env.FASTAPI_PRODUCT_WRITES_ENABLED;
+  else process.env.FASTAPI_PRODUCT_WRITES_ENABLED = originalProductWritesEnabled;
 });
 
 test("admin catalog list forwards supported filters and paginated response", async () => {
@@ -389,4 +400,305 @@ test("the server-only gate rewrites admin and upload calls but leaves legacy rou
     uploadRewrite.headers.get("x-middleware-rewrite"),
     "http://localhost/api/fastapi-admin/uploads/images",
   );
+});
+
+test("product-only middleware rewrites product mutations but preserves legacy reads", () => {
+  process.env.FASTAPI_ADMIN_ENABLED = "false";
+  process.env.FASTAPI_PRODUCT_WRITES_ENABLED = "true";
+
+  const mutations = [
+    { method: "POST", path: "/api/admin/products" },
+    { method: "PUT", path: "/api/admin/products/product-id" },
+    { method: "PATCH", path: "/api/admin/products/product-id/disabled" },
+    { method: "PATCH", path: "/api/admin/products/product-id/restore" },
+    { method: "DELETE", path: "/api/admin/products/product-id/delete" },
+  ];
+
+  for (const { method, path } of mutations) {
+    const response = middleware(
+      new NextRequest(`http://localhost${path}`, { method }),
+    );
+
+    assert.equal(
+      response.headers.get("x-middleware-rewrite"),
+      `http://localhost/api/fastapi-admin${path.slice("/api/admin".length)}`,
+    );
+  }
+
+  const legacyRequests = [
+    new NextRequest("http://localhost/api/admin/products?locale=vi"),
+    new NextRequest("http://localhost/api/admin/categories", { method: "POST" }),
+    new NextRequest("http://localhost/api/upload", { method: "POST" }),
+  ];
+
+  for (const request of legacyRequests) {
+    const response = middleware(request);
+    assert.equal(response.headers.get("x-middleware-next"), "1");
+    assert.equal(response.headers.get("x-middleware-rewrite"), null);
+  }
+});
+
+test("product-only admin proxy maps product writes and forwards auth and csrf", async () => {
+  configureProductWrites();
+  const calls: Array<{
+    url: string;
+    method: string;
+    body: unknown;
+    cookie: string | null;
+    csrf: string | null;
+  }> = [];
+  globalThis.fetch = async (input, init) => {
+    const method = init?.method ?? "GET";
+    const headers = new Headers(init?.headers);
+    calls.push({
+      url: String(input),
+      method,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      cookie: headers.get("cookie"),
+      csrf: headers.get("x-csrf-token"),
+    });
+    return method === "DELETE"
+      ? new Response(null, { status: 204 })
+      : apiResponse({ id: "product-id" }, method === "POST" ? 201 : 200);
+  };
+
+  const productBody = {
+    name_vi: "Bánh",
+    description_vi: "Mô tả",
+    name_en: "Cake",
+    description_en: "Description",
+    image_url: [],
+    category_id: "category-id",
+    ingredient_ids: ["ingredient-id"],
+    price: 50000,
+    is_bestseller: true,
+    slug_vi: "ignored",
+    slug_en: "ignored",
+  };
+  const authHeaders = {
+    Cookie: "access_token=access; csrf_token=csrf",
+    "X-CSRF-Token": "csrf",
+  };
+
+  const create = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/products", {
+      method: "POST",
+      headers: { ...authHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify(productBody),
+    }),
+    ["products"],
+  );
+  assert.equal(create.status, 201);
+
+  const update = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/products/product-id", {
+      method: "PUT",
+      headers: { ...authHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify(productBody),
+    }),
+    ["products", "product-id"],
+  );
+  assert.equal(update.status, 200);
+
+  for (const action of ["disabled", "restore"] as const) {
+    const response = await proxyFastApiAdminRequest(
+      new NextRequest(
+        `http://localhost/api/fastapi-admin/products/product-id/${action}`,
+        { method: "PATCH", headers: authHeaders },
+      ),
+      ["products", "product-id", action],
+    );
+    assert.equal(response.status, 200);
+  }
+
+  const deletion = await proxyFastApiAdminRequest(
+    new NextRequest(
+      "http://localhost/api/fastapi-admin/products/product-id/delete",
+      { method: "DELETE", headers: authHeaders },
+    ),
+    ["products", "product-id", "delete"],
+  );
+  assert.equal(deletion.status, 204);
+
+  assert.deepEqual(calls, [
+    {
+      url: "http://fastapi.test/products",
+      method: "POST",
+      body: {
+        name_vi: "Bánh",
+        description_vi: "Mô tả",
+        name_en: "Cake",
+        description_en: "Description",
+        image_url: [],
+        category_id: "category-id",
+        ingredient_ids: ["ingredient-id"],
+        price: 50000,
+        is_bestseller: true,
+      },
+      cookie: "access_token=access; csrf_token=csrf",
+      csrf: "csrf",
+    },
+    {
+      url: "http://fastapi.test/products/product-id",
+      method: "PATCH",
+      body: {
+        name_vi: "Bánh",
+        description_vi: "Mô tả",
+        name_en: "Cake",
+        description_en: "Description",
+        image_url: [],
+        category_id: "category-id",
+        ingredient_ids: ["ingredient-id"],
+        price: 50000,
+        is_bestseller: true,
+      },
+      cookie: "access_token=access; csrf_token=csrf",
+      csrf: "csrf",
+    },
+    {
+      url: "http://fastapi.test/products/product-id/disable",
+      method: "PATCH",
+      body: undefined,
+      cookie: "access_token=access; csrf_token=csrf",
+      csrf: "csrf",
+    },
+    {
+      url: "http://fastapi.test/products/product-id/restore",
+      method: "PATCH",
+      body: undefined,
+      cookie: "access_token=access; csrf_token=csrf",
+      csrf: "csrf",
+    },
+    {
+      url: "http://fastapi.test/products/product-id/delete",
+      method: "DELETE",
+      body: undefined,
+      cookie: "access_token=access; csrf_token=csrf",
+      csrf: "csrf",
+    },
+  ]);
+});
+
+test("product-only admin proxy fails closed outside its allowlist", async () => {
+  configureProductWrites();
+  let upstreamCalls = 0;
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return Response.json(
+      { detail: "internal upstream detail" },
+      { status: 500 },
+    );
+  };
+
+  for (const [request, path] of [
+    [
+      new NextRequest(
+        "http://localhost/api/fastapi-admin/products?locale=vi",
+      ),
+      ["products"],
+    ],
+    [
+      new NextRequest("http://localhost/api/fastapi-admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name_vi: "Bánh" }),
+      }),
+      ["categories"],
+    ],
+  ] as const) {
+    const response = await proxyFastApiAdminRequest(request, [...path]);
+    assert.equal(response.status, 503);
+  }
+  assert.equal(upstreamCalls, 0);
+
+  delete process.env.FASTAPI_BASE_URL;
+  const unconfigured = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name_vi: "Bánh", name_en: "Cake" }),
+    }),
+    ["products"],
+  );
+  assert.equal(unconfigured.status, 503);
+  assert.equal(upstreamCalls, 0);
+
+  process.env.FASTAPI_BASE_URL = "http://fastapi.test";
+  const upstreamFailure = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/products", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: "access_token=access",
+        "X-CSRF-Token": "invalid",
+      },
+      body: JSON.stringify({ name_vi: "Bánh", name_en: "Cake" }),
+    }),
+    ["products"],
+  );
+  assert.equal(upstreamFailure.status, 502);
+  assert.deepEqual(await upstreamFailure.json(), {
+    success: false,
+    error: "FastAPI admin request failed",
+  });
+  assert.equal(upstreamCalls, 1);
+
+  globalThis.fetch = async (_input, init) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("cookie"), "access_token=access");
+    assert.equal(headers.get("x-csrf-token"), "invalid");
+    return Response.json({ detail: "do not leak" }, { status: 403 });
+  };
+  const invalidCsrf = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/products", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: "access_token=access",
+        "X-CSRF-Token": "invalid",
+      },
+      body: JSON.stringify({ name_vi: "Bánh", name_en: "Cake" }),
+    }),
+    ["products"],
+  );
+  assert.equal(invalidCsrf.status, 403);
+  assert.deepEqual(await invalidCsrf.json(), {
+    success: false,
+    error: "Forbidden",
+  });
+
+  globalThis.fetch = async (_input, init) => {
+    assert.equal(new Headers(init?.headers).has("cookie"), false);
+    return Response.json({ detail: "do not leak" }, { status: 401 });
+  };
+  const missingSession = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/products", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name_vi: "Bánh", name_en: "Cake" }),
+    }),
+    ["products"],
+  );
+  assert.equal(missingSession.status, 401);
+  assert.deepEqual(await missingSession.json(), {
+    success: false,
+    error: "Unauthorized",
+  });
+
+  globalThis.fetch = async () =>
+    Response.json({ detail: "order reference must not leak" }, { status: 409 });
+  const deleteConflict = await proxyFastApiAdminRequest(
+    new NextRequest(
+      "http://localhost/api/fastapi-admin/products/product-id/delete",
+      { method: "DELETE" },
+    ),
+    ["products", "product-id", "delete"],
+  );
+  assert.equal(deleteConflict.status, 409);
+  assert.deepEqual(await deleteConflict.json(), {
+    success: false,
+    error: "Conflict",
+  });
 });
