@@ -59,7 +59,8 @@ export async function GET(req: NextRequest) {
     const pageNum = Math.max(1, parseInt(page) || 1);
     const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 10));
 
-    if (is_active === "true" && httpClient.isConfigured()) {
+    // FastAPI serves only active storefront data; never fall back to Supabase
+    if (httpClient.isConfigured()) {
       try {
         const products = await getProducts({
           page: pageNum,

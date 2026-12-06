@@ -14,7 +14,8 @@ export async function GET(req: NextRequest) {
     const normalizedOrder = order === "asc" ? "asc" : "desc";
     const normalizedLocale = locale.trim().toLowerCase() === "en" ? "en" : "vi";
 
-    if (is_active === "true" && httpClient.isConfigured()) {
+    // FastAPI serves only active storefront data; never fall back to Supabase
+    if (httpClient.isConfigured()) {
       try {
         const data = await getCategories(
           validSortBy,

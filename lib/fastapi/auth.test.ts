@@ -4,6 +4,8 @@ import { NextRequest } from "next/server";
 import { POST as signIn } from "@/app/api/auth/signin/route";
 import { POST as refresh } from "@/app/api/auth/refresh/route";
 import { PATCH as changePassword } from "@/app/api/auth/change-password/route";
+import { GET as me } from "@/app/api/auth/me/route";
+import { POST as signOut } from "@/app/api/auth/signout/route";
 
 const originalFetch = globalThis.fetch;
 const originalBaseUrl = process.env.FASTAPI_BASE_URL;
@@ -164,4 +166,30 @@ test("password change sends snake-case body, CSRF, and clears all cookies", asyn
   assert.equal(upstreamHeaders?.get("x-csrf-token"), "csrf");
   assert.equal(cookies.length, 3);
   assert.match(cookies[1], /refresh_token=; Path=\/api\/auth; Max-Age=0; HttpOnly/);
+});
+
+test("with FastAPI auth on, a request without FastAPI cookies never falls back to Supabase", async () => {
+  setAuthConfiguration();
+  const savedSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  // a Supabase fallback would throw "supabaseUrl is required" and return 500
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "";
+  let upstreamCalls = 0;
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  };
+
+  try {
+    const current = await me(new NextRequest("http://localhost/api/auth/me"));
+    assert.equal(current.status, 401);
+
+    const logout = await signOut(
+      new NextRequest("http://localhost/api/auth/signout", { method: "POST" }),
+    );
+    assert.equal(logout.status, 200);
+    assert.equal(upstreamCalls, 0);
+  } finally {
+    if (savedSupabaseUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = savedSupabaseUrl;
+  }
 });

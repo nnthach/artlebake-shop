@@ -3,6 +3,7 @@ import {
   appendFastApiAuthCookies,
   fastApiAuthErrorStatus,
   fastApiCurrentUser,
+  isFastApiAuthEnabled,
   shouldUseFastApiAuth,
 } from "@/lib/fastapi/auth";
 
@@ -30,6 +31,14 @@ export async function GET(req: NextRequest) {
           { status },
         );
       }
+    }
+
+    // FastAPI owns auth: no FastAPI session means signed out, never Supabase
+    if (isFastApiAuthEnabled()) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
     }
 
     const {

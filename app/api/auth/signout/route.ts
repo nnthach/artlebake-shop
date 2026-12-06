@@ -3,6 +3,7 @@ import {
   appendFastApiAuthCookies,
   fastApiAuthErrorStatus,
   fastApiLogout,
+  isFastApiAuthEnabled,
   shouldUseFastApiAuth,
 } from "@/lib/fastapi/auth";
 
@@ -22,6 +23,11 @@ export async function POST(req: NextRequest) {
           { status },
         );
       }
+    }
+
+    // FastAPI owns auth: without its cookies there is no session to end
+    if (isFastApiAuthEnabled()) {
+      return NextResponse.json({ success: true }, { status: 200 });
     }
 
     const { createSupabaseServerClient } = await import("@/lib/supabase");

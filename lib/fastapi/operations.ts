@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { post } from "./api";
 import { FastApiHttpError, httpClient } from "./http-client";
 
@@ -46,8 +47,15 @@ export async function proxyFastApiPayosWebhook(
   }
 }
 
+function hasCronSecret(request: Request, cronSecret: string) {
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${cronSecret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export async function proxyFastApiCron(
   endpoint: FastApiCronEndpoint,
+  request: Request,
 ): Promise<Response | null> {
   if (process.env.FASTAPI_CRON_ENABLED !== "true") return null;
 
@@ -56,6 +64,14 @@ export async function proxyFastApiCron(
     return Response.json(
       { success: false, error: "Cron forwarding is not configured" },
       { status: 503 },
+    );
+  }
+
+  // the proxy holds the secret, so it must authenticate the scheduler itself
+  if (!hasCronSecret(request, cronSecret)) {
+    return Response.json(
+      { success: false, error: "Unauthorized" },
+      { status: 401 },
     );
   }
 

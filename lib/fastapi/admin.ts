@@ -261,10 +261,20 @@ function routePlan(
         };
       }
       if (method === "POST") {
+        const payload = recordBody(body);
+        // legacy skipped rows with quantity <= 0; FastAPI rejects the whole batch
+        const json = Array.isArray(payload.items)
+          ? {
+              ...payload,
+              items: payload.items.filter(
+                (item) => !isRecord(item) || Number(item.quantity) > 0,
+              ),
+            }
+          : body;
         return {
           route: "daily-inventories",
           method,
-          json: body,
+          json,
           responseStatus: 200,
         };
       }
@@ -319,10 +329,13 @@ function routePlan(
 
   if (resource === "orders") {
     if (rest.length === 0 && method === "GET") {
+      const query = queryFor(request, "orders");
+      // FastAPI sorts orders only by created_at; legacy fell back to it
+      if (query.get("sort_by") !== "created_at") query.delete("sort_by");
       return {
         route: "orders",
         method,
-        query: queryFor(request, "orders"),
+        query,
         adapter: "order-list",
       };
     }
@@ -619,7 +632,10 @@ function adaptPayload(
             ...orderItem,
             unit_price: numberValue(orderItem.unit_price),
             subtotal: numberValue(orderItem.subtotal),
-            products: product ?? null,
+            // FastAPI sends no translations; the sheet falls back to product_name
+            products: isRecord(product)
+              ? { product_translations: [], ...product }
+              : null,
           };
         })
       : [];
@@ -816,7 +832,9 @@ export async function proxyFastApiAdminRequest(
     !["GET", "HEAD"].includes(request.method.toUpperCase())
   ) {
     try {
-      body = await request.json();
+      // action routes (disable/restore/delete) send the JSON header with no body
+      const text = await request.text();
+      body = text.trim() ? JSON.parse(text) : undefined;
     } catch {
       return Response.json(
         { success: false, error: "Invalid request body" },

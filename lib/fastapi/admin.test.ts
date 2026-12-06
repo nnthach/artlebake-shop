@@ -702,3 +702,104 @@ test("product-only admin proxy fails closed outside its allowlist", async () => 
     error: "Conflict",
   });
 });
+
+test("bodyless JSON-typed actions forward without a body instead of failing", async () => {
+  configure();
+  const calls: { url: string; method?: string; body?: unknown }[] = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), method: init?.method, body: init?.body });
+    return apiResponse({ id: "category-id" });
+  };
+
+  const response = await proxyFastApiAdminRequest(
+    new NextRequest(
+      "http://localhost/api/fastapi-admin/categories/category-id/disabled",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": "csrf" },
+      },
+    ),
+    ["categories", "category-id", "disabled"],
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0]?.url, "http://fastapi.test/categories/category-id/disable");
+  assert.equal(calls[0]?.body, undefined);
+});
+
+test("order detail products always expose a product_translations list", async () => {
+  configure();
+  globalThis.fetch = async () =>
+    apiResponse({
+      id: "order-id",
+      items: [
+        {
+          id: "item-id",
+          product_name: "Snapshot",
+          unit_price: "1",
+          subtotal: "1",
+          quantity: 1,
+          product: { id: "product-id", image_url: [], is_active: true },
+        },
+      ],
+    });
+
+  const response = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/orders/order-id?locale=vi"),
+    ["orders", "order-id"],
+  );
+  const body = await response.json();
+
+  assert.deepEqual(body.data.order_items[0].products.product_translations, []);
+});
+
+test("orders list drops sort columns FastAPI does not support", async () => {
+  configure();
+  let upstreamUrl = "";
+  globalThis.fetch = async (input) => {
+    upstreamUrl = String(input);
+    return Response.json({
+      success: true,
+      message: "ok",
+      data: [],
+      pagination: { page: 1, limit: 10, total_items: 0, total_pages: 0 },
+    });
+  };
+
+  const response = await proxyFastApiAdminRequest(
+    new NextRequest(
+      "http://localhost/api/fastapi-admin/orders?sort_by=full_name&order=asc&page=1&limit=10",
+    ),
+    ["orders"],
+  );
+
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(upstreamUrl, /sort_by=/);
+  assert.match(upstreamUrl, /order=asc/);
+});
+
+test("daily inventory create skips non-positive quantities like the legacy route", async () => {
+  configure();
+  let sentBody: unknown;
+  globalThis.fetch = async (_input, init) => {
+    sentBody = JSON.parse(String(init?.body));
+    return apiResponse([], 201);
+  };
+
+  const response = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/store-inventories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          { product_id: "a", quantity: 5 },
+          { product_id: "b", quantity: 0 },
+        ],
+      }),
+    }),
+    ["store-inventories"],
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(sentBody, { items: [{ product_id: "a", quantity: 5 }] });
+});

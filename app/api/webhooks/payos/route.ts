@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { payosConfig } from "@/lib/payos";
 import { PayOSWebhookBody } from "@/types";
-import { supabaseAdmin } from "@/lib/supabase";
-import { deleteCacheByResource } from "@/lib/redis-cache";
 import { getBusinessDate } from "@/utils/logic-get";
-import { orderQueue } from "@/lib/queues/order.queue";
 import { proxyFastApiPayosWebhook } from "@/lib/fastapi/operations";
 type OrderItemRow = {
   product_name: string;
@@ -19,6 +15,12 @@ type OrderItemRow = {
 export async function POST(req: NextRequest) {
   const fastApiResponse = await proxyFastApiPayosWebhook(req);
   if (fastApiResponse) return fastApiResponse;
+
+  // legacy stack loads only when FastAPI forwarding is off
+  const { payosConfig } = await import("@/lib/payos");
+  const { supabaseAdmin } = await import("@/lib/supabase");
+  const { deleteCacheByResource } = await import("@/lib/redis-cache");
+  const { orderQueue } = await import("@/lib/queues/order.queue");
 
   try {
     const body = (await req.json()) as PayOSWebhookBody;

@@ -132,7 +132,7 @@ test("FastAPI cron forwarding uses the server bearer secret for all migrated job
       return Response.json({ success: true, message: "completed", data: {} });
     };
 
-    const response = await proxyFastApiCron(endpoint);
+    const response = await proxyFastApiCron(endpoint, cronRequest());
     assert.ok(response);
     assert.equal(upstreamUrl, `http://fastapi.test/cron/${endpoint}`);
     assert.equal(
@@ -163,7 +163,7 @@ test("enabled FastAPI cron forwarding fails closed without URL or secret", async
     if (missing === "baseUrl") delete process.env.FASTAPI_BASE_URL;
     else delete process.env.CRON_SECRET;
 
-    const response = await proxyFastApiCron("close-preorder");
+    const response = await proxyFastApiCron("close-preorder", cronRequest());
     assert.ok(response);
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), {
@@ -187,7 +187,7 @@ test("disabled operations return control to the unchanged legacy handlers", asyn
   const webhook = await proxyFastApiPayosWebhook(
     new Request("http://localhost/api/webhooks/payos", { method: "POST" }),
   );
-  const cron = await proxyFastApiCron("publish-menu");
+  const cron = await proxyFastApiCron("publish-menu", cronRequest());
 
   assert.equal(webhook, null);
   assert.equal(cron, null);
@@ -202,11 +202,34 @@ test("cron upstream errors keep their status and return sanitized errors", async
       { status: 401 },
     );
 
-  const response = await proxyFastApiCron("close-daily-inventories");
+  const response = await proxyFastApiCron("close-daily-inventories", cronRequest());
   assert.ok(response);
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), {
     success: false,
     error: "FastAPI cron request failed",
   });
+});
+
+function cronRequest(authorization = "Bearer test-cron-secret") {
+  return new Request("http://localhost/api/cron/job", {
+    method: "POST",
+    headers: authorization ? { Authorization: authorization } : {},
+  });
+}
+
+test("FastAPI cron forwarding rejects callers without the scheduler secret", async () => {
+  configureFastApiOperations();
+  let upstreamCalls = 0;
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return Response.json({ success: true });
+  };
+
+  for (const authorization of ["", "Bearer wrong-secret", "test-cron-secret"]) {
+    const response = await proxyFastApiCron("close-preorder", cronRequest(authorization));
+    assert.ok(response);
+    assert.equal(response.status, 401);
+  }
+  assert.equal(upstreamCalls, 0);
 });
