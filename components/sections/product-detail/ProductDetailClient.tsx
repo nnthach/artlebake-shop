@@ -13,6 +13,7 @@ import { notFound } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/context/I18nContext";
 import { useCart } from "@/context/CartContext";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 
@@ -34,9 +35,9 @@ export default function ProductDetailClient({
   const [isAdding, setIsAdding] = useState(false);
   const [notFoundError, setNotFoundError] = useState(false);
 
-  const fetchProduct = useCallback(async () => {
+  const fetchProduct = useCallback(async (isBackground = false) => {
     try {
-      setIsLoading(true);
+      if (!isBackground) setIsLoading(true);
       const res = await fetch(`/api/products/${params.slug}?locale=${locale}`);
       if (res.status === 404) {
         setNotFoundError(true);
@@ -50,7 +51,7 @@ export default function ProductDetailClient({
     } catch (error) {
       console.error("Failed to fetch product:", error);
     } finally {
-      setIsLoading(false);
+      if (!isBackground) setIsLoading(false);
     }
   }, [params.slug, locale]);
 
@@ -87,6 +88,15 @@ export default function ProductDetailClient({
       fetchRelatedProducts(product.category.id, product.id);
     }
   }, [product?.category?.id, product?.id, fetchRelatedProducts]);
+
+  useLiveRefresh(async () => {
+    if (!product) return;
+    await Promise.all([
+      fetchProduct(true),
+      product.category?.id &&
+        fetchRelatedProducts(product.category.id, product.id),
+    ]);
+  });
 
   if (notFoundError) notFound();
 
