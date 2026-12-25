@@ -13,7 +13,7 @@ import {
   createShippingSchema,
   ShippingFormData,
 } from "@/lib/validations/order";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import DeliveryAddress from "./components/DeliveryAddress";
 import FulfillmentMethod from "./components/FulfillmentMethod";
 import OrderTypeSelect from "./components/OrderTypeSelect";
@@ -27,7 +27,7 @@ const FREE_SHIPPING_THRESHOLD = 300000;
 
 export default function OrderPage() {
   const { t, locale } = useI18n();
-  const { items, totalPrice, cartType } = useCart();
+  const { items, totalPrice, cartType, syncWithMenu } = useCart();
 
   const [fulfillmentMethod, setFulfillmentMethod] = useState<
     "delivery" | "pickup"
@@ -36,6 +36,12 @@ export default function OrderPage() {
     "available",
   );
   const [preorderDate, setPreorderDate] = useState("");
+  // bumped after a stock conflict so the date list reloads
+  const [datesVersion, setDatesVersion] = useState(0);
+
+  useEffect(() => {
+    syncWithMenu();
+  }, [syncWithMenu]);
 
   const shippingSchema = createShippingSchema(t, fulfillmentMethod);
 
@@ -70,8 +76,24 @@ export default function OrderPage() {
   // order type
   const selectedOrderType = cartType === "select" ? orderType : cartType;
 
+  // why this cart cannot be ordered, if it cannot
+  const soldOutNames = items
+    .filter((item) => !item.product.available && !item.product.preorder)
+    .map((item) => item.product.name)
+    .join(", ");
+  const cartProblem = soldOutNames
+    ? locale === "vi"
+      ? `Hiện đã hết: ${soldOutNames}. Vui lòng xóa khỏi giỏ để tiếp tục.`
+      : `Currently sold out: ${soldOutNames}. Please remove to continue.`
+    : items.length > 0 && !cartType
+      ? locale === "vi"
+        ? "Giỏ hàng có món chỉ bán hôm nay và món chỉ nhận đặt trước. Vui lòng tách thành hai đơn."
+        : "Your cart mixes items sold only today with pre-order only items. Please place two separate orders."
+      : null;
+
   // payload
   const createOrderPayload = (data: ShippingFormData) => ({
+    locale,
     name: data.name,
     phone: data.phone,
     email: data.email,
@@ -124,6 +146,19 @@ export default function OrderPage() {
       });
 
       const resData = await res.json();
+
+      if (res.status === 409) {
+        // sold out, not enough left, or the day has closed since the page loaded
+        toast.error(
+          locale === "vi"
+            ? "Số lượng còn lại không đủ hoặc ngày nhận đã đóng. Vui lòng kiểm tra lại giỏ hàng."
+            : "Not enough left, or the pickup date has closed. Please check your cart.",
+        );
+        setPreorderDate("");
+        setDatesVersion((version) => version + 1);
+        await syncWithMenu();
+        return;
+      }
 
       if (!res.ok) {
         throw new Error(resData.error);
@@ -224,6 +259,7 @@ export default function OrderPage() {
 
                     {selectedOrderType === "preorder" && (
                       <PreorderDateSelector
+                        key={datesVersion}
                         productIds={items.map((item) => item.product.id)}
                         value={preorderDate}
                         onChange={setPreorderDate}
@@ -232,12 +268,19 @@ export default function OrderPage() {
                     )}
 
                     {/*payment button */}
-                    <section className="p-0">
+                    <section className="space-y-3 p-0">
+                      {cartProblem && (
+                        <p role="alert" className="text-sm text-red-600">
+                          {cartProblem}
+                        </p>
+                      )}
                       <Button
                         type="button"
                         variant="default"
                         size="lg"
-                        disabled={isSubmitting || items.length === 0}
+                        disabled={
+                          isSubmitting || items.length === 0 || !!cartProblem
+                        }
                         className="w-full text-sm font-semibold sm:text-sm lg:text-base"
                         onClick={handleSubmit(onSubmit)}
                       >

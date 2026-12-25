@@ -83,6 +83,12 @@ export const translations = {
           generic: "Something went wrong. Please try again.",
         },
       },
+      changePasswordPage: {
+        errors: {
+          passwordTooShort: "Password must be at least 8 characters.",
+          passwordTooLong: "Password must be at most 128 characters.",
+        },
+      },
     },
     // home page
     homePage: {
@@ -183,6 +189,7 @@ export const translations = {
         preorder: "Pre-order",
         low_stock: "Low Stock",
         out_of_stock: "Out of Stock",
+        price_unavailable: "Price unavailable",
         draft: "Draft",
       },
     },
@@ -1299,6 +1306,12 @@ export const translations = {
           generic: "Đã có lỗi xảy ra. Vui lòng thử lại.",
         },
       },
+      changePasswordPage: {
+        errors: {
+          passwordTooShort: "Mật khẩu phải có ít nhất 8 ký tự.",
+          passwordTooLong: "Mật khẩu không được vượt quá 128 ký tự.",
+        },
+      },
     },
     // home page
     homePage: {
@@ -1400,6 +1413,7 @@ export const translations = {
         preorder: "Đặt trước",
         low_stock: "Sắp hết hàng",
         out_of_stock: "Hết hàng",
+        price_unavailable: "Chưa có giá",
       },
     },
 

@@ -1,16 +1,21 @@
 import { createClient } from "@supabase/supabase-js";
 import { createBrowserClient, createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
+import { supabaseAnonKey, supabaseUrl } from "./config";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
 const supabaseServiceKey = process.env.SUPABASE_SECRET_KEY || "";
 
-export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey);
+export { isSupabaseConfigured } from "./config";
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// createClient throws on an empty URL, which breaks `next build` when every
+// route module is loaded. qc-api runs without Supabase, so fall back to an
+// unreachable host; routes still check isSupabaseConfigured before any call.
+const clientUrl = supabaseUrl || "https://supabase-not-configured.invalid";
+const clientAnonKey = supabaseAnonKey || "not-configured";
 
-export const supabaseAdmin = supabaseServiceKey
+export const supabase = createClient(clientUrl, clientAnonKey);
+
+export const supabaseAdmin = supabaseServiceKey && supabaseUrl
   ? createClient(supabaseUrl, supabaseServiceKey, {
       auth: {
         persistSession: false,
@@ -24,7 +29,7 @@ export function createSupabaseServerClient(
   req: NextRequest,
   res: NextResponse,
 ) {
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
+  return createServerClient(clientUrl, clientAnonKey, {
     cookieOptions: {
       httpOnly: true,
       // secure: process.env.NODE_ENV === "production",
@@ -52,6 +57,6 @@ export function createSupabaseServerClient(
 
 // browser
 export const supabaseBrowser = createBrowserClient(
-  supabaseUrl,
-  supabaseAnonKey,
+  clientUrl,
+  clientAnonKey,
 );

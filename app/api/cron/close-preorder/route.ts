@@ -1,8 +1,14 @@
-import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase";
 import { getBusinessDate } from "@/utils/logic-get";
 import { NextResponse } from "next/server";
+import { proxyFastApiCron } from "@/lib/fastapi/operations";
 
-export async function POST() {
+export async function POST(request: Request) {
+  const fastApiResponse = await proxyFastApiCron("close-preorder", request);
+  if (fastApiResponse) return fastApiResponse;
+
+  // legacy stack loads only when FastAPI forwarding is off
+  const { isSupabaseConfigured, supabaseAdmin } = await import("@/lib/supabase");
+
   try {
     if (!isSupabaseConfigured) {
       return NextResponse.json(

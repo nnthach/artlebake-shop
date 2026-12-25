@@ -1,5 +1,6 @@
 "use client";
 
+import { authenticatedFetch as fetch } from "@/lib/fastapi/auth-fetch";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/context/I18nContext";
 import CreatePreOrderScheduleModal from "@/components/sections/admin/preorderSchedule/CreatePreOrderScheduleModal";
@@ -18,11 +19,8 @@ function formatDateKey(date: Date) {
 export default function PreOrderSchedule() {
   const { t } = useI18n();
 
-  const [currentMonth, setCurrentMonth] = useState(
-    new Date(2026, 8, 1), // September 2026
-  );
-
-  const [selectedDate, setSelectedDate] = useState(new Date(2026, 8, 19));
+  const [currentMonth, setCurrentMonth] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [schedules, setSchedules] = useState<PreorderSchedule[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [editingStatus, setEditingStatus] = useState<boolean>(false);
@@ -78,6 +76,12 @@ export default function PreOrderSchedule() {
   const selectedSchedule = schedules.find(
     (schedule) => schedule.date === selectedDateKey,
   );
+
+  // Đồng bộ với trạng thái đã lưu, tránh bấm Lưu làm đóng nhầm ngày đang mở
+  const savedStatus = selectedSchedule?.status ?? true;
+  useEffect(() => {
+    setEditingStatus(savedStatus);
+  }, [selectedDateKey, savedStatus]);
 
   const isCurrentMonth = (date: Date) =>
     date.getMonth() === currentMonth.getMonth() &&
