@@ -11,6 +11,13 @@ import React, {
 import toast from "react-hot-toast";
 import { useI18n } from "./I18nContext";
 
+interface MenuAvailability {
+  id: string;
+  price: number | null;
+  daily: { available: boolean };
+  preorder: { available: boolean };
+}
+
 type CartType = "available" | "preorder" | "select";
 
 interface CartContextType {
@@ -25,6 +32,7 @@ interface CartContextType {
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   refreshCart: () => Promise<void>;
+  syncWithMenu: () => Promise<void>;
   clearCart: () => void;
 }
 
@@ -64,6 +72,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshCart();
   }, [refreshCart]);
+
+  // The stored cart keeps the price and stock flags from when each item was added.
+  // Replace them with live values; a product missing from the menu is unavailable.
+  const syncWithMenu = useCallback(async () => {
+    if (!localStorage.getItem(CART_STORAGE_KEY)) return;
+
+    try {
+      const res = await fetch(`/api/products/menu?limit=100&locale=${locale}`);
+      if (!res.ok) return;
+
+      const { data }: { data: MenuAvailability[] } = await res.json();
+      const menu = new Map(data.map((product) => [product.id, product]));
+
+      // read again: the customer may have edited the cart during the request
+      const storedCart = localStorage.getItem(CART_STORAGE_KEY);
+      const cart: unknown = storedCart ? JSON.parse(storedCart) : null;
+      if (!Array.isArray(cart)) return;
+
+      const newItems = (cart as CartItem[]).map((item) => {
+        const live = menu.get(item.product.id);
+        const sellable = live !== undefined && live.price !== null;
+
+        return {
+          ...item,
+          product: {
+            ...item.product,
+            price: live?.price ?? item.product.price,
+            available: sellable && live.daily.available,
+            preorder: sellable && live.preorder.available,
+          },
+        };
+      });
+
+      setItems(newItems);
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(newItems));
+    } catch (error) {
+      console.error("Failed to sync cart:", error);
+    }
+  }, [locale]);
 
   const addItem = async (
     product: CartItem["product"],
@@ -185,6 +232,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateQuantity,
         removeItem,
         refreshCart,
+        syncWithMenu,
         clearCart,
         cartType,
       }}
