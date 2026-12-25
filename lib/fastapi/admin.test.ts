@@ -402,6 +402,31 @@ test("the server-only gate rewrites admin and upload calls but leaves legacy rou
   );
 });
 
+test("signup is closed while FastAPI owns sign-in", () => {
+  const previous = process.env.FASTAPI_AUTH_ENABLED;
+  const page = new NextRequest("http://localhost/signup");
+  const api = new NextRequest("http://localhost/api/auth/signup", {
+    method: "POST",
+  });
+
+  try {
+    process.env.FASTAPI_AUTH_ENABLED = "true";
+    assert.equal(
+      middleware(page).headers.get("location"),
+      "http://localhost/signin",
+    );
+    assert.equal(middleware(api).status, 404);
+
+    process.env.FASTAPI_AUTH_ENABLED = "false";
+    process.env.FASTAPI_ADMIN_ENABLED = "false";
+    assert.equal(middleware(page).headers.get("x-middleware-next"), "1");
+    assert.equal(middleware(api).headers.get("x-middleware-next"), "1");
+  } finally {
+    if (previous === undefined) delete process.env.FASTAPI_AUTH_ENABLED;
+    else process.env.FASTAPI_AUTH_ENABLED = previous;
+  }
+});
+
 test("product-only middleware rewrites product mutations but preserves legacy reads", () => {
   process.env.FASTAPI_ADMIN_ENABLED = "false";
   process.env.FASTAPI_PRODUCT_WRITES_ENABLED = "true";
