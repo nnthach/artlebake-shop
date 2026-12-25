@@ -3,7 +3,7 @@
 import ProductCard from "@/components/custom/ProductCard";
 import { cn } from "@/utils/format-sth";
 import { CategoryItem, FetchedProductMenu } from "@/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/context/I18nContext";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePagination } from "@/hooks/usePagination";
@@ -11,6 +11,7 @@ import { useIsMobile } from "@/hooks/useMobile";
 import MenuSectionFilter from "@/components/sections/menu/MenuSectionFilter";
 import ProductCardMobile from "@/components/custom/ProductCardMobile";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 
 const PRODUCTS_PER_PAGE = 12;
 
@@ -42,10 +43,14 @@ export default function MenuSection() {
     }
   }, []);
 
+  // Number of the newest visible load: an older response must not replace its result
+  const latestLoad = useRef(0);
+
   const fetchProducts = useCallback(
-    async (categoryId: string, pageNum: number) => {
+    async (categoryId: string, pageNum: number, isBackground = false) => {
+      const load = isBackground ? latestLoad.current : ++latestLoad.current;
       try {
-        setIsLoading(true);
+        if (!isBackground) setIsLoading(true);
         const params = new URLSearchParams({
           is_active: "true",
           sort_by: "created_at",
@@ -61,6 +66,7 @@ export default function MenuSection() {
         const res = await fetch(`/api/products/menu?${params.toString()}`);
         if (!res.ok) return;
         const data = await res.json();
+        if (load !== latestLoad.current) return;
         if (data.success && data.data) {
           setProducts(data.data);
           setPagination(data.pagination ?? null);
@@ -68,7 +74,7 @@ export default function MenuSection() {
       } catch (error) {
         console.error("Failed to fetch products:", error);
       } finally {
-        setIsLoading(false);
+        if (!isBackground && load === latestLoad.current) setIsLoading(false);
       }
     },
     [locale, debouncedSearch, setPagination],
@@ -81,6 +87,8 @@ export default function MenuSection() {
   useEffect(() => {
     fetchProducts(activeCategory, page);
   }, [fetchProducts, activeCategory, page]);
+
+  useLiveRefresh(() => fetchProducts(activeCategory, page, true));
 
   useEffect(() => {
     resetPage();
