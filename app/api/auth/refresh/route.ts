@@ -2,18 +2,10 @@ import {
   appendFastApiAuthCookies,
   fastApiAuthErrorStatus,
   fastApiRefresh,
-  isFastApiAuthEnabled,
 } from "@/lib/fastapi/auth";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
-  if (!isFastApiAuthEnabled()) {
-    return NextResponse.json(
-      { success: false, error: "Unauthorized" },
-      { status: 401 },
-    );
-  }
-
   try {
     const { response, user } = await fastApiRefresh(request);
     const result = NextResponse.json(

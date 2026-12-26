@@ -1,6 +1,5 @@
 "use client";
 
-import { authenticatedFetch as fetch } from "@/lib/fastapi/auth-fetch";
 import {
   AdminResetPasswordFormData,
   adminResetPasswordSchema,
@@ -42,7 +41,7 @@ export default function AdminChangePasswordModal({
   required = false,
 }: AdminChangePasswordModalProps) {
   const { t, locale } = useI18n();
-  const { user, setUser, logout } = useAuth();
+  const { setUser } = useAuth();
   const router = useRouter();
 
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -73,24 +72,14 @@ export default function AdminChangePasswordModal({
 
   const onSubmit = async (data: AdminResetPasswordFormData) => {
     try {
-      const usesFastApi = user?.auth_provider === "fastapi";
-      const response = usesFastApi
-        ? await authenticatedFetch("/api/auth/change-password", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              currentPassword: data.currentPassword,
-              newPassword: data.newPassword,
-            }),
-          })
-        : await fetch("/api/admin/auth/reset-password", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              currentPassword: data.currentPassword,
-              newPassword: data.newPassword,
-            }),
-          });
+      const response = await authenticatedFetch("/api/auth/change-password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: data.currentPassword,
+          newPassword: data.newPassword,
+        }),
+      });
 
       const result = await response.json();
 
@@ -111,13 +100,9 @@ export default function AdminChangePasswordModal({
 
       handleOpenChange(false);
 
-      if (result.data?.auth_provider === "fastapi") {
-        markAuthSessionChanged(false);
-        setUser(null);
-        router.replace("/signin");
-      } else {
-        await logout();
-      }
+      markAuthSessionChanged(false);
+      setUser(null);
+      router.replace("/signin");
 
       toast.success(
         locale === "vi" ? "Vui lòng đăng nhập lại!" : "Please sign in again!",

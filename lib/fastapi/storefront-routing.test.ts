@@ -14,7 +14,7 @@ afterEach(() => {
   else process.env.FASTAPI_BASE_URL = originalBaseUrl;
 });
 
-test("storefront reads use FastAPI even without is_active=true (no Supabase fallback)", async () => {
+test("storefront reads use FastAPI even without is_active=true", async () => {
   process.env.FASTAPI_BASE_URL = "http://fastapi.test";
   const upstream: string[] = [];
   globalThis.fetch = async (input) => {

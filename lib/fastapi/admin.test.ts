@@ -6,21 +6,9 @@ import { proxyFastApiAdminRequest } from "./admin";
 
 const originalFetch = globalThis.fetch;
 const originalBaseUrl = process.env.FASTAPI_BASE_URL;
-const originalAdminEnabled = process.env.FASTAPI_ADMIN_ENABLED;
-const originalAuthEnabled = process.env.FASTAPI_AUTH_ENABLED;
-const originalProductWritesEnabled = process.env.FASTAPI_PRODUCT_WRITES_ENABLED;
 
 function configure() {
   process.env.FASTAPI_BASE_URL = "http://fastapi.test";
-  process.env.FASTAPI_ADMIN_ENABLED = "true";
-  process.env.FASTAPI_AUTH_ENABLED = "true";
-}
-
-function configureProductWrites() {
-  process.env.FASTAPI_BASE_URL = "http://fastapi.test";
-  process.env.FASTAPI_ADMIN_ENABLED = "false";
-  process.env.FASTAPI_PRODUCT_WRITES_ENABLED = "true";
-  process.env.FASTAPI_AUTH_ENABLED = "true";
 }
 
 function apiResponse(data: unknown, status = 200) {
@@ -31,15 +19,6 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   if (originalBaseUrl === undefined) delete process.env.FASTAPI_BASE_URL;
   else process.env.FASTAPI_BASE_URL = originalBaseUrl;
-  if (originalAdminEnabled === undefined)
-    delete process.env.FASTAPI_ADMIN_ENABLED;
-  else process.env.FASTAPI_ADMIN_ENABLED = originalAdminEnabled;
-  if (originalAuthEnabled === undefined)
-    delete process.env.FASTAPI_AUTH_ENABLED;
-  else process.env.FASTAPI_AUTH_ENABLED = originalAuthEnabled;
-  if (originalProductWritesEnabled === undefined)
-    delete process.env.FASTAPI_PRODUCT_WRITES_ENABLED;
-  else process.env.FASTAPI_PRODUCT_WRITES_ENABLED = originalProductWritesEnabled;
 });
 
 test("admin catalog list forwards supported filters and paginated response", async () => {
@@ -381,90 +360,22 @@ test("upload errors retain status mapping and the legacy message response shape"
   }
 });
 
-test("the server-only gate rewrites admin and upload calls but leaves legacy routes intact", () => {
-  const request = new NextRequest("http://localhost/api/admin/orders?page=2");
-  process.env.FASTAPI_ADMIN_ENABLED = "false";
-  assert.equal(middleware(request).headers.get("x-middleware-next"), "1");
-
-  process.env.FASTAPI_ADMIN_ENABLED = "true";
-  const adminRewrite = middleware(request);
-  assert.equal(
-    adminRewrite.headers.get("x-middleware-rewrite"),
-    "http://localhost/api/fastapi-admin/orders?page=2",
-  );
-
-  const uploadRewrite = middleware(
-    new NextRequest("http://localhost/api/upload"),
-  );
-  assert.equal(
-    uploadRewrite.headers.get("x-middleware-rewrite"),
-    "http://localhost/api/fastapi-admin/uploads/images",
-  );
-});
-
-test("signup is closed while FastAPI owns sign-in", () => {
-  const previous = process.env.FASTAPI_AUTH_ENABLED;
-  const page = new NextRequest("http://localhost/signup");
-  const api = new NextRequest("http://localhost/api/auth/signup", {
-    method: "POST",
-  });
-
-  try {
-    process.env.FASTAPI_AUTH_ENABLED = "true";
+test("middleware sends admin and upload calls to the FastAPI proxy", () => {
+  for (const [path, destination] of [
+    ["/api/admin/orders?page=2", "/api/fastapi-admin/orders?page=2"],
+    ["/api/upload", "/api/fastapi-admin/uploads/images"],
+  ]) {
     assert.equal(
-      middleware(page).headers.get("location"),
-      "http://localhost/signin",
+      middleware(new NextRequest(`http://localhost${path}`)).headers.get(
+        "x-middleware-rewrite",
+      ),
+      `http://localhost${destination}`,
     );
-    assert.equal(middleware(api).status, 404);
-
-    process.env.FASTAPI_AUTH_ENABLED = "false";
-    process.env.FASTAPI_ADMIN_ENABLED = "false";
-    assert.equal(middleware(page).headers.get("x-middleware-next"), "1");
-    assert.equal(middleware(api).headers.get("x-middleware-next"), "1");
-  } finally {
-    if (previous === undefined) delete process.env.FASTAPI_AUTH_ENABLED;
-    else process.env.FASTAPI_AUTH_ENABLED = previous;
   }
 });
 
-test("product-only middleware rewrites product mutations but preserves legacy reads", () => {
-  process.env.FASTAPI_ADMIN_ENABLED = "false";
-  process.env.FASTAPI_PRODUCT_WRITES_ENABLED = "true";
-
-  const mutations = [
-    { method: "POST", path: "/api/admin/products" },
-    { method: "PUT", path: "/api/admin/products/product-id" },
-    { method: "PATCH", path: "/api/admin/products/product-id/disabled" },
-    { method: "PATCH", path: "/api/admin/products/product-id/restore" },
-    { method: "DELETE", path: "/api/admin/products/product-id/delete" },
-  ];
-
-  for (const { method, path } of mutations) {
-    const response = middleware(
-      new NextRequest(`http://localhost${path}`, { method }),
-    );
-
-    assert.equal(
-      response.headers.get("x-middleware-rewrite"),
-      `http://localhost/api/fastapi-admin${path.slice("/api/admin".length)}`,
-    );
-  }
-
-  const legacyRequests = [
-    new NextRequest("http://localhost/api/admin/products?locale=vi"),
-    new NextRequest("http://localhost/api/admin/categories", { method: "POST" }),
-    new NextRequest("http://localhost/api/upload", { method: "POST" }),
-  ];
-
-  for (const request of legacyRequests) {
-    const response = middleware(request);
-    assert.equal(response.headers.get("x-middleware-next"), "1");
-    assert.equal(response.headers.get("x-middleware-rewrite"), null);
-  }
-});
-
-test("product-only admin proxy maps product writes and forwards auth and csrf", async () => {
-  configureProductWrites();
+test("admin proxy maps product writes and forwards auth and csrf", async () => {
+  configure();
   const calls: Array<{
     url: string;
     method: string;
@@ -604,8 +515,8 @@ test("product-only admin proxy maps product writes and forwards auth and csrf", 
   ]);
 });
 
-test("product-only admin proxy fails closed outside its allowlist", async () => {
-  configureProductWrites();
+test("admin proxy fails closed and never leaks upstream errors", async () => {
+  configure();
   let upstreamCalls = 0;
   globalThis.fetch = async () => {
     upstreamCalls += 1;
@@ -614,27 +525,6 @@ test("product-only admin proxy fails closed outside its allowlist", async () => 
       { status: 500 },
     );
   };
-
-  for (const [request, path] of [
-    [
-      new NextRequest(
-        "http://localhost/api/fastapi-admin/products?locale=vi",
-      ),
-      ["products"],
-    ],
-    [
-      new NextRequest("http://localhost/api/fastapi-admin/categories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name_vi: "Bánh" }),
-      }),
-      ["categories"],
-    ],
-  ] as const) {
-    const response = await proxyFastApiAdminRequest(request, [...path]);
-    assert.equal(response.status, 503);
-  }
-  assert.equal(upstreamCalls, 0);
 
   delete process.env.FASTAPI_BASE_URL;
   const unconfigured = await proxyFastApiAdminRequest(

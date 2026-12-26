@@ -8,14 +8,10 @@ import {
 
 const originalFetch = globalThis.fetch;
 const originalBaseUrl = process.env.FASTAPI_BASE_URL;
-const originalCheckoutEnabled = process.env.FASTAPI_CHECKOUT_ENABLED;
-const originalCronEnabled = process.env.FASTAPI_CRON_ENABLED;
 const originalCronSecret = process.env.CRON_SECRET;
 
 function configureFastApiOperations() {
   process.env.FASTAPI_BASE_URL = "http://fastapi.test";
-  process.env.FASTAPI_CHECKOUT_ENABLED = "true";
-  process.env.FASTAPI_CRON_ENABLED = "true";
   process.env.CRON_SECRET = "test-cron-secret";
 }
 
@@ -23,12 +19,6 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   if (originalBaseUrl === undefined) delete process.env.FASTAPI_BASE_URL;
   else process.env.FASTAPI_BASE_URL = originalBaseUrl;
-  if (originalCheckoutEnabled === undefined)
-    delete process.env.FASTAPI_CHECKOUT_ENABLED;
-  else process.env.FASTAPI_CHECKOUT_ENABLED = originalCheckoutEnabled;
-  if (originalCronEnabled === undefined)
-    delete process.env.FASTAPI_CRON_ENABLED;
-  else process.env.FASTAPI_CRON_ENABLED = originalCronEnabled;
   if (originalCronSecret === undefined) delete process.env.CRON_SECRET;
   else process.env.CRON_SECRET = originalCronSecret;
 });
@@ -171,26 +161,6 @@ test("enabled FastAPI cron forwarding fails closed without URL or secret", async
       error: "Cron forwarding is not configured",
     });
   }
-  assert.equal(upstreamCalls, 0);
-});
-
-test("disabled operations return control to the unchanged legacy handlers", async () => {
-  process.env.FASTAPI_BASE_URL = "http://fastapi.test";
-  process.env.FASTAPI_CHECKOUT_ENABLED = "false";
-  process.env.FASTAPI_CRON_ENABLED = "false";
-  let upstreamCalls = 0;
-  globalThis.fetch = async () => {
-    upstreamCalls += 1;
-    return Response.json({});
-  };
-
-  const webhook = await proxyFastApiPayosWebhook(
-    new Request("http://localhost/api/webhooks/payos", { method: "POST" }),
-  );
-  const cron = await proxyFastApiCron("publish-menu", cronRequest());
-
-  assert.equal(webhook, null);
-  assert.equal(cron, null);
   assert.equal(upstreamCalls, 0);
 });
 

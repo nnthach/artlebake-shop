@@ -1,5 +1,7 @@
 # Kế hoạch tích hợp FastAPI vào ArtleBake
 
+> **Trạng thái: đã hoàn tất, giữ làm lịch sử.** Từ 2026-12-26 frontend chỉ dùng FastAPI. Nhánh Supabase, worker BullMQ và các cờ `FASTAPI_*_ENABLED` nhắc bên dưới đã bị xóa. Cách chạy hiện tại nằm trong [README](../../README.md).
+
 Frontend là worktree `qc-api`. Backend tham chiếu nằm tại `/Users/nttn/Developer/SelfStudy/Python/fastapi` và chỉ dùng để đọc contract. Các phase chuyển từng luồng qua Next.js route handler cùng origin. Dùng native `fetch` và URL cố định theo từng route. Giữ địa chỉ backend trong biến server-side, xử lý HTTP status trước khi đọc payload và chuẩn hóa lỗi cho consumer hiện tại. Chuyển các luồng có ghi dữ liệu theo từng nhóm để tránh hai hệ thống cùng xử lý một giao dịch.
 
 ## Phase 1 — Đọc danh mục đang hoạt động cho menu
