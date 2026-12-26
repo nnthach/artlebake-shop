@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/context/I18nContext";
-// import { handleLoginGoogle } from "@/lib/login-google";
 import { createSignInSchema, SignInFormData } from "@/lib/validations/auth";
 import { markAuthSessionChanged } from "@/lib/fastapi/auth-fetch";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -50,7 +49,7 @@ export default function SignInPage() {
       }
 
       setUser(result.data.user);
-      markAuthSessionChanged(result.data.user.auth_provider === "fastapi");
+      markAuthSessionChanged(true);
 
       toast.success(
         locale == "vi" ? "Đăng nhập thành công!" : "Sign in successful!",
@@ -182,33 +181,6 @@ export default function SignInPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            {/* <Button
-              type="button"
-              onClick={handleLoginGoogle}
-              variant="outline"
-              className="w-full border-white/15 bg-white/5 text-white hover:border-white/30 hover:bg-white/10 hover:text-white"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4">
-                <path
-                  fill="#4285F4"
-                  d="M23.52 12.27c0-.82-.07-1.6-.2-2.36H12v4.47h6.47c-.28 1.5-1.13 2.77-2.4 3.62v3h3.88c2.27-2.09 3.57-5.17 3.57-8.73Z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.88-3c-1.08.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.95H1.27v3.11C3.25 21.3 7.31 24 12 24Z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.27 14.3a7.2 7.2 0 0 1 0-4.6V6.59H1.27a12 12 0 0 0 0 10.82l4-3.11Z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 4.75c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.7 1.27 6.59l4 3.11C6.22 6.86 8.87 4.75 12 4.75Z"
-                />
-              </svg>
-              Google
-            </Button> */}
-
             <Button
               type="submit"
               variant="default"
@@ -223,16 +195,6 @@ export default function SignInPage() {
             </Button>
           </div>
         </form>
-
-        {/* <p className="mt-6 text-center text-sm text-white/60">
-          {t("authPage.signinPage.noAccount")}{" "}
-          <Link
-            href="/signup"
-            className="font-semibold text-primary hover:underline"
-          >
-            {t("authPage.signinPage.signUpLink")}
-          </Link>
-        </p> */}
       </div>
     </main>
   );

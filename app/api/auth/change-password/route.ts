@@ -2,7 +2,7 @@ import {
   appendFastApiAuthCookies,
   fastApiAuthErrorStatus,
   fastApiChangePassword,
-  shouldUseFastApiAuth,
+  hasFastApiAuthCookie,
 } from "@/lib/fastapi/auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -19,7 +19,7 @@ function isPasswordPayload(
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!shouldUseFastApiAuth(request)) {
+  if (!hasFastApiAuthCookie(request)) {
     return NextResponse.json(
       { success: false, error: "Unauthorized" },
       { status: 401 },
@@ -41,10 +41,7 @@ export async function PATCH(request: NextRequest) {
       body.newPassword,
     );
     const result = NextResponse.json(
-      {
-        success: true,
-        data: { auth_provider: "fastapi" },
-      },
+      { success: true },
       { status: response.status },
     );
     appendFastApiAuthCookies(response, result.headers);

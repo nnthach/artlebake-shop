@@ -1,5 +1,5 @@
 import { get, post } from "./api";
-import { FastApiHttpError, httpClient } from "./http-client";
+import { FastApiHttpError } from "./http-client";
 
 type OrderType = "available" | "preorder";
 type FulfillmentMethod = "delivery" | "pickup";
@@ -125,13 +125,6 @@ function isPaidCheckoutOrderResponse(
     (value.preorder_schedules === null ||
       (isRecord(value.preorder_schedules) &&
         typeof value.preorder_schedules.date === "string"))
-  );
-}
-
-export function isFastApiCheckoutEnabled() {
-  return (
-    process.env.FASTAPI_CHECKOUT_ENABLED === "true" &&
-    httpClient.isConfigured()
   );
 }
 

@@ -5,12 +5,10 @@ import { POST as createOrder } from "../../app/api/order/route";
 
 test("checkout proxy sends only server-owned checkout fields and preserves order_code", async () => {
   const previousBaseUrl = process.env.FASTAPI_BASE_URL;
-  const previousCheckoutEnabled = process.env.FASTAPI_CHECKOUT_ENABLED;
   const originalFetch = globalThis.fetch;
   let upstreamBody: Record<string, unknown> | undefined;
 
   process.env.FASTAPI_BASE_URL = "http://127.0.0.1:8000";
-  process.env.FASTAPI_CHECKOUT_ENABLED = "true";
   globalThis.fetch = async (_input, init) => {
     upstreamBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return Response.json({
@@ -94,11 +92,6 @@ test("checkout proxy sends only server-owned checkout fields and preserves order
       delete process.env.FASTAPI_BASE_URL;
     } else {
       process.env.FASTAPI_BASE_URL = previousBaseUrl;
-    }
-    if (previousCheckoutEnabled === undefined) {
-      delete process.env.FASTAPI_CHECKOUT_ENABLED;
-    } else {
-      process.env.FASTAPI_CHECKOUT_ENABLED = previousCheckoutEnabled;
     }
   }
 });

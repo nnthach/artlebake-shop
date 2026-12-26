@@ -6,7 +6,6 @@ export interface FastApiAuthUser extends UserItem {
   email: string;
   is_active: boolean;
   must_change_password: boolean;
-  auth_provider: "fastapi";
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -30,18 +29,10 @@ export function fastApiAuthHeaders(request: Request) {
   return headers;
 }
 
-export function isFastApiAuthEnabled() {
-  return process.env.FASTAPI_AUTH_ENABLED === "true";
-}
-
 export function hasFastApiAuthCookie(request: Request) {
   return (request.headers.get("cookie") ?? "")
     .split(";")
     .some((cookie) => /^(access_token|refresh_token)=/.test(cookie.trim()));
-}
-
-export function shouldUseFastApiAuth(request: Request) {
-  return isFastApiAuthEnabled() && hasFastApiAuthCookie(request);
 }
 
 function mapFastApiUser(value: unknown): FastApiAuthUser {
@@ -69,7 +60,6 @@ function mapFastApiUser(value: unknown): FastApiAuthUser {
     status: value.is_active ? "active" : "inactive",
     is_active: value.is_active,
     must_change_password: value.must_change_password,
-    auth_provider: "fastapi",
   };
 }
 

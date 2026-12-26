@@ -15,7 +15,6 @@ export interface AuthUser extends UserItem {
   email?: string;
   is_active?: boolean;
   must_change_password?: boolean;
-  auth_provider?: "fastapi";
   staff?: {
     id: string;
     store_id: string;

@@ -1,7 +1,6 @@
 import {
   getFastApiCheckoutErrorStatus,
   getPaidCheckoutOrder,
-  isFastApiCheckoutEnabled,
 } from "@/lib/fastapi/checkout";
 import { FastApiHttpError } from "@/lib/fastapi/http-client";
 import { NextRequest, NextResponse } from "next/server";
@@ -24,70 +23,25 @@ export async function GET(
       );
     }
 
-    if (isFastApiCheckoutEnabled()) {
-      try {
-        const order = await getPaidCheckoutOrder(id);
-        return NextResponse.json(
-          { success: true, data: order },
-          { status: 200 },
-        );
-      } catch (error) {
-        if (!(error instanceof FastApiHttpError)) {
-          console.warn("FastAPI paid order request failed");
-        }
-        const status = getFastApiCheckoutErrorStatus(error);
-        return NextResponse.json(
-          {
-            success: false,
-            error: status === 404 ? "Order not found" : "Failed to fetch order",
-          },
-          { status },
-        );
+    try {
+      const order = await getPaidCheckoutOrder(id);
+      return NextResponse.json(
+        { success: true, data: order },
+        { status: 200 },
+      );
+    } catch (error) {
+      if (!(error instanceof FastApiHttpError)) {
+        console.warn("FastAPI paid order request failed");
       }
-    }
-
-    const { supabaseAdmin } = await import("@/lib/supabase");
-    const { data: order, error: orderError } = await supabaseAdmin
-      .from("orders")
-      .select(
-        `
-          *,
-          order_items(
-            id,
-            product_id,
-            product_name,
-            unit_price,
-            quantity,
-            subtotal,
-            created_at,
-            products(
-              image_url
-            )
-          ),
-          preorder_schedules(
-            id,
-            date,
-            status
-          )
-        `,
-      )
-      .eq("id", id)
-      .single();
-
-    if (orderError || !order) {
+      const status = getFastApiCheckoutErrorStatus(error);
       return NextResponse.json(
         {
           success: false,
-          error: "Order not found",
+          error: status === 404 ? "Order not found" : "Failed to fetch order",
         },
-        { status: 404 },
+        { status },
       );
     }
-
-    return NextResponse.json({
-      success: true,
-      data: order,
-    });
   } catch (error) {
     console.error("Get order detail error:", error);
 

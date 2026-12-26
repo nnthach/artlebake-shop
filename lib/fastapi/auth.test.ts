@@ -9,7 +9,6 @@ import { POST as signOut } from "@/app/api/auth/signout/route";
 
 const originalFetch = globalThis.fetch;
 const originalBaseUrl = process.env.FASTAPI_BASE_URL;
-const originalAuthEnabled = process.env.FASTAPI_AUTH_ENABLED;
 
 const user = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -34,16 +33,12 @@ function response(data: unknown, cookies: string[] = []) {
 
 function setAuthConfiguration() {
   process.env.FASTAPI_BASE_URL = "http://fastapi.test";
-  process.env.FASTAPI_AUTH_ENABLED = "true";
 }
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
   if (originalBaseUrl === undefined) delete process.env.FASTAPI_BASE_URL;
   else process.env.FASTAPI_BASE_URL = originalBaseUrl;
-  if (originalAuthEnabled === undefined)
-    delete process.env.FASTAPI_AUTH_ENABLED;
-  else process.env.FASTAPI_AUTH_ENABLED = originalAuthEnabled;
 });
 
 test("signin maps FastAPI user data and forwards every cookie safely", async () => {
@@ -81,7 +76,6 @@ test("signin maps FastAPI user data and forwards every cookie safely", async () 
     status: "active",
     is_active: true,
     must_change_password: true,
-    auth_provider: "fastapi",
   });
   assert.equal(cookies.length, 3);
   assert.match(cookies[0], /Path=\/; HttpOnly; Secure; SameSite=Lax/);
@@ -168,28 +162,20 @@ test("password change sends snake-case body, CSRF, and clears all cookies", asyn
   assert.match(cookies[1], /refresh_token=; Path=\/api\/auth; Max-Age=0; HttpOnly/);
 });
 
-test("with FastAPI auth on, a request without FastAPI cookies never falls back to Supabase", async () => {
+test("a request without session cookies is signed out without calling FastAPI", async () => {
   setAuthConfiguration();
-  const savedSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  // a Supabase fallback would throw "supabaseUrl is required" and return 500
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "";
   let upstreamCalls = 0;
   globalThis.fetch = async () => {
     upstreamCalls += 1;
     return Response.json({});
   };
 
-  try {
-    const current = await me(new NextRequest("http://localhost/api/auth/me"));
-    assert.equal(current.status, 401);
+  const current = await me(new NextRequest("http://localhost/api/auth/me"));
+  assert.equal(current.status, 401);
 
-    const logout = await signOut(
-      new NextRequest("http://localhost/api/auth/signout", { method: "POST" }),
-    );
-    assert.equal(logout.status, 200);
-    assert.equal(upstreamCalls, 0);
-  } finally {
-    if (savedSupabaseUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    else process.env.NEXT_PUBLIC_SUPABASE_URL = savedSupabaseUrl;
-  }
+  const logout = await signOut(
+    new NextRequest("http://localhost/api/auth/signout", { method: "POST" }),
+  );
+  assert.equal(logout.status, 200);
+  assert.equal(upstreamCalls, 0);
 });

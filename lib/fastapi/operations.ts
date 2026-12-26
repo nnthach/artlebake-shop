@@ -23,8 +23,7 @@ function webhookErrorStatus(error: unknown) {
 
 export async function proxyFastApiPayosWebhook(
   request: Request,
-): Promise<Response | null> {
-  if (process.env.FASTAPI_CHECKOUT_ENABLED !== "true") return null;
+): Promise<Response> {
   if (!httpClient.isConfigured()) return webhookFailure(503);
 
   let body: string;
@@ -56,9 +55,7 @@ function hasCronSecret(request: Request, cronSecret: string) {
 export async function proxyFastApiCron(
   endpoint: FastApiCronEndpoint,
   request: Request,
-): Promise<Response | null> {
-  if (process.env.FASTAPI_CRON_ENABLED !== "true") return null;
-
+): Promise<Response> {
   const cronSecret = process.env.CRON_SECRET;
   if (!httpClient.isConfigured() || !cronSecret) {
     return Response.json(

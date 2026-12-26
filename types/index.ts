@@ -73,19 +73,6 @@ export interface CategoryItem {
   updated_at: string | null;
 }
 
-export interface RawProduct {
-  id: string;
-  price: number;
-  image_url: string[];
-  is_active: boolean;
-  created_at: string;
-  is_bestseller: boolean;
-  updated_at: string | null;
-  categories: { id: string; name: string } | null;
-  product_translations: ProductTranslation[];
-  product_ingredients: ProductIngredientRow[];
-}
-
 export interface ProductIngredientRow {
   ingredients: IngredientItem;
 }
@@ -370,34 +357,6 @@ export type OrderStatusEnum =
 
 export type PaymentStatusEnum = "unpaid" | "paid" | "failed" | "refunded";
 export type PaymentMethodEnum = "payos" | "visa";
-
-export interface PayOSWebhookBody {
-  code: string;
-  desc: string;
-  success: boolean;
-  data: {
-    orderCode: number;
-    amount: number;
-    description: string;
-    accountNumber: string;
-    reference: string;
-    transactionDateTime: string;
-    currency: string;
-    paymentLinkId: string;
-
-    code: string;
-    desc: string;
-
-    counterAccountBankId: string;
-    counterAccountBankName: string;
-    counterAccountName: string;
-    counterAccountNumber: string;
-
-    virtualAccountName: string;
-    virtualAccountNumber: string;
-  };
-  signature: string;
-}
 
 export interface KnowledgeSearchResult {
   id: string;
