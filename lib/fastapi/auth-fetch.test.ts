@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { authenticatedFetch } from "./auth-fetch";
@@ -160,4 +161,24 @@ test("admin 401s refresh through the auth proxy and retry only once", async () =
   assert.equal(response.status, 200);
   assert.equal(adminRequests, 2);
   assert.equal(refreshRequests, 1);
+});
+
+test("every client file that calls an admin API uses authenticatedFetch", () => {
+  // a plain fetch sends no CSRF token, so FastAPI rejects every write with 403
+  const offenders = ["app", "components", "context", "hooks"]
+    .flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: "utf8" }).map(
+        (file) => `${root}/${file}`,
+      ),
+    )
+    .filter((file) => /\.tsx?$/.test(file) && !file.startsWith("app/api/"))
+    .filter((file) => {
+      const source = readFileSync(file, "utf8");
+      return (
+        /["'`]\/api\/(admin\/|upload)/.test(source) &&
+        !source.includes("authenticatedFetch")
+      );
+    });
+
+  assert.deepEqual(offenders, []);
 });
