@@ -91,7 +91,7 @@ export default function RecentOrder() {
                   </td>
                   <td className="px-6 py-3 font-medium">{order?.name}</td>
                   <td className="hidden px-6 py-3 text-muted-foreground md:table-cell">
-                    10
+                    {order.total_quantity ?? "-"}
                   </td>
                   <td className="px-6 py-3">
                     <span

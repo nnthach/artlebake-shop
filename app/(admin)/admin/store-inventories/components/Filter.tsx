@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useI18n } from "@/context/I18nContext";
+import PublishTodayModal from "@/app/(admin)/admin/store-inventories/components/PublishTodayModal";
 import CreateStoreInventoryModal from "@/components/sections/staff/store-inventory/CreateStoreInventoryModal";
 
 export interface FilterState {
@@ -45,6 +46,7 @@ interface FilterProps {
   onApply: () => void;
   onClearFilter: () => void;
   onCreated: () => void;
+  onPublished: () => void;
 }
 
 export default function Filter({
@@ -56,6 +58,7 @@ export default function Filter({
   onApply,
   onClearFilter,
   onCreated,
+  onPublished,
 }: FilterProps) {
   const { t } = useI18n();
 
@@ -249,7 +252,10 @@ export default function Filter({
         )}
       </div>
 
-      <CreateStoreInventoryModal onCreated={onCreated} />
+      <div className="flex items-center gap-2">
+        <PublishTodayModal onPublished={onPublished} />
+        <CreateStoreInventoryModal onCreated={onCreated} />
+      </div>
     </>
   );
 }

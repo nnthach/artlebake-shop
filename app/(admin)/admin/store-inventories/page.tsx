@@ -127,7 +127,11 @@ export default function AdminStoreInventoryPage() {
       setStoreInventories((prev) =>
         prev.map((inventory) =>
           inventory.id === inventoryId
-            ? { ...inventory, is_active: true }
+            ? {
+                ...inventory,
+                is_active: true,
+                status: data.data?.status ?? inventory.status,
+              }
             : inventory,
         ),
       );
@@ -198,7 +202,7 @@ export default function AdminStoreInventoryPage() {
       {/* Main card */}
       <div className="rounded-xl border border-zinc-100 bg-white shadow-md">
         {/* Card header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-4">
           <InventoryFilter
             appliedFilter={appliedFilter}
             tempFilter={tempFilter}
@@ -209,6 +213,7 @@ export default function AdminStoreInventoryPage() {
             onApply={handleApply}
             onClearFilter={handleClearFilter}
             onCreated={() => fetchStoreInventory(DEFAULT_FILTER, 1)}
+            onPublished={() => fetchStoreInventory()}
           />
         </div>
 
@@ -339,7 +344,11 @@ export default function AdminStoreInventoryPage() {
                           <Lock className="h-5 w-5" strokeWidth={2.5} />
                         </Button>
                         <Button
-                          disabled={isUpdating || storeInventory.is_active}
+                          disabled={
+                            isUpdating ||
+                            storeInventory.is_active ||
+                            storeInventory.status === "closed"
+                          }
                           onClick={() => handleActive(storeInventory.id)}
                           variant="ghost"
                           size="icon"

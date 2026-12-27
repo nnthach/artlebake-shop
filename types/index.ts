@@ -332,6 +332,7 @@ export interface OrderItem {
   subtotal: number;
   shipping_fee: number;
   total: number;
+  total_quantity?: number;
   confirmed_at: string | null;
   delivered_at: string | null;
   cancelled_at: string | null;
