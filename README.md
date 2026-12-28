@@ -121,9 +121,13 @@ Open [http://localhost:3000](http://localhost:3000).
 FASTAPI_BASE_URL=http://127.0.0.1:8000
 # only for the /api/cron/* forwarding routes; must match the backend value
 CRON_SECRET=
+# lets FastAPI rate-limit each customer; must match the backend value
+PROXY_SHARED_SECRET=
 ```
 
-Both are server-only: never add a `NEXT_PUBLIC_` prefix. Without `FASTAPI_BASE_URL`, API routes return an error; there is no other data source.
+`PROXY_SHARED_SECRET` is sent with the customer's address on sign-in and order requests (`lib/fastapi/client-ip.ts`). Without it nothing is sent, and the backend must keep `RATE_LIMIT_ENABLED=false`.
+
+All are server-only: never add a `NEXT_PUBLIC_` prefix. Without `FASTAPI_BASE_URL`, API routes return an error; there is no other data source.
 
 ### How requests reach FastAPI
 

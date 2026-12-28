@@ -1,4 +1,5 @@
 import { get, patch, post } from "./api";
+import { clientIpHeaders } from "./client-ip";
 import { FastApiHttpError } from "./http-client";
 import type { UserItem, UserRoleEnum } from "@/types";
 
@@ -77,8 +78,12 @@ export async function fastApiLogin(
   email: string,
   password: string,
 ) {
+  const headers = fastApiAuthHeaders(request);
+  for (const [name, value] of Object.entries(clientIpHeaders(request))) {
+    headers.set(name, value);
+  }
   const response = await post("/auth/login", {
-    headers: fastApiAuthHeaders(request),
+    headers,
     json: { email, password },
   });
   return { response, user: await userFromResponse(response) };

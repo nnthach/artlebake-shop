@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
               ? "Invalid email or password."
               : status === 403
                 ? "Account is disabled."
-                : "Sign-in failed.",
+                : status === 429
+                  ? "Too many attempts. Please try again in a minute."
+                  : "Sign-in failed.",
         },
         { status },
       );

@@ -3,6 +3,7 @@ import {
   getFastApiCheckoutErrorStatus,
   type CheckoutCreateInput,
 } from "@/lib/fastapi/checkout";
+import { clientIpHeaders } from "@/lib/fastapi/client-ip";
 import { FastApiHttpError } from "@/lib/fastapi/http-client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -139,22 +140,25 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      const order = await createCheckoutOrder({
-        name,
-        phone,
-        email,
-        address,
-        note,
-        city,
-        district,
-        ward,
-        preorder_date_id,
-        order_type,
-        fulfillment_method,
-        payment_method,
-        locale: body.locale === "en" ? "en" : "vi",
-        items: checkoutItems,
-      });
+      const order = await createCheckoutOrder(
+        {
+          name,
+          phone,
+          email,
+          address,
+          note,
+          city,
+          district,
+          ward,
+          preorder_date_id,
+          order_type,
+          fulfillment_method,
+          payment_method,
+          locale: body.locale === "en" ? "en" : "vi",
+          items: checkoutItems,
+        },
+        clientIpHeaders(req),
+      );
 
       return NextResponse.json(
         {
