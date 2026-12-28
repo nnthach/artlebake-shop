@@ -160,6 +160,11 @@ export default function OrderPage() {
         return;
       }
 
+      if (res.status === 429) {
+        toast.error(t("orderPage.toastTooMany"));
+        return;
+      }
+
       if (!res.ok) {
         throw new Error(resData.error);
       }

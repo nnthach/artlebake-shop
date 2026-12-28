@@ -44,6 +44,15 @@ export default function SignInPage() {
       });
       const result = await res.json();
 
+      if (res.status === 429) {
+        toast.error(
+          locale == "vi"
+            ? "Bạn thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 1 phút."
+            : "Too many attempts. Please try again in a minute.",
+        );
+        return;
+      }
+
       if (!res.ok || !result.success || !result.data?.user) {
         throw new Error(result.error || "Sign-in failed.");
       }

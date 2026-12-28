@@ -131,7 +131,7 @@ function isPaidCheckoutOrderResponse(
 export function getFastApiCheckoutErrorStatus(error: unknown) {
   if (!(error instanceof FastApiHttpError)) return 502;
   if (error.status === 422) return 400;
-  if ([400, 404, 409, 503].includes(error.status)) return error.status;
+  if ([400, 404, 409, 429, 503].includes(error.status)) return error.status;
   return 502;
 }
 
@@ -149,6 +149,7 @@ function getSuccessData(value: unknown, error: string): unknown {
 
 export async function createCheckoutOrder(
   input: CheckoutCreateInput,
+  headers: Record<string, string> = {},
 ): Promise<CheckoutCreatedOrder> {
   const request: CheckoutCreateInput = {
     name: input.name,
@@ -169,7 +170,7 @@ export async function createCheckoutOrder(
       quantity,
     })),
   };
-  const response = await post("/checkout/orders", { json: request });
+  const response = await post("/checkout/orders", { headers, json: request });
   const value: unknown = await response.json();
   const data = getSuccessData(value, "Invalid FastAPI checkout response");
 

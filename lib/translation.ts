@@ -327,6 +327,7 @@ export const translations = {
       },
       toastSuccess: "Order placed!",
       toastError: "Failed to place order. Please try again.",
+      toastTooMany: "Too many orders in a short time. Please try again in a minute.",
     },
 
     // admin
@@ -1521,6 +1522,7 @@ export const translations = {
       },
       toastSuccess: "Đặt hàng thành công!",
       toastError: "Đặt hàng thất bại. Vui lòng thử lại.",
+      toastTooMany: "Bạn đặt hàng quá nhiều lần. Vui lòng thử lại sau 1 phút.",
     },
 
     // admin
