@@ -13,6 +13,13 @@ export const createSignInSchema = (t: (path: string) => string) =>
 
 export type SignInFormData = z.infer<ReturnType<typeof createSignInSchema>>;
 
+export const createForgotPasswordSchema = (t: (path: string) => string) =>
+  createSignInSchema(t).pick({ email: true });
+
+export type ForgotPasswordFormData = z.infer<
+  ReturnType<typeof createForgotPasswordSchema>
+>;
+
 export const adminResetPasswordSchema = (t: (path: string) => string) =>
   z
     .object({

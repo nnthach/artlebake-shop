@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { POST as signIn } from "@/app/api/auth/signin/route";
 import { POST as refresh } from "@/app/api/auth/refresh/route";
 import { PATCH as changePassword } from "@/app/api/auth/change-password/route";
+import { POST as forgotPassword } from "@/app/api/auth/forgot-password/route";
 import { GET as me } from "@/app/api/auth/me/route";
 import { POST as signOut } from "@/app/api/auth/signout/route";
 
@@ -178,4 +179,56 @@ test("a request without session cookies is signed out without calling FastAPI", 
   );
   assert.equal(logout.status, 200);
   assert.equal(upstreamCalls, 0);
+});
+
+function forgotPasswordRequest(body: string) {
+  return new NextRequest("http://localhost/api/auth/forgot-password", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: "access_token=private",
+    },
+    body,
+  });
+}
+
+test("forgot password sends only the email and hides the upstream answer", async () => {
+  setAuthConfiguration();
+  let init: RequestInit | undefined;
+  globalThis.fetch = async (input, options) => {
+    assert.equal(String(input), "http://fastapi.test/auth/forgot-password");
+    init = options;
+    return response(null);
+  };
+
+  const result = await forgotPassword(
+    forgotPasswordRequest(JSON.stringify({ email: user.email })),
+  );
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { success: true });
+  assert.deepEqual(JSON.parse(String(init?.body)), { email: user.email });
+  assert.equal(new Headers(init?.headers).get("cookie"), null);
+});
+
+test("forgot password reports bad input, limits, and outages", async () => {
+  setAuthConfiguration();
+  for (const [upstream, expected] of [
+    [429, 429],
+    [422, 400],
+    [500, 502],
+  ]) {
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ success: false, message: "x" }), {
+        status: upstream,
+        headers: { "Content-Type": "application/json" },
+      });
+    const result = await forgotPassword(
+      forgotPasswordRequest(JSON.stringify({ email: user.email })),
+    );
+    assert.equal(result.status, expected);
+  }
+  for (const body of ["not json", "null", "{}"]) {
+    assert.equal((await forgotPassword(forgotPasswordRequest(body))).status, 400);
+  }
 });

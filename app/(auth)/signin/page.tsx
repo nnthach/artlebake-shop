@@ -187,6 +187,12 @@ export default function SignInPage() {
                 {errors.password.message}
               </p>
             )}
+            <Link
+              href="/forgot-password"
+              className="mt-2 block text-right text-sm text-white/70 underline-offset-4 hover:text-white hover:underline"
+            >
+              {t("authPage.signinPage.forgotPassword")}
+            </Link>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

@@ -89,6 +89,13 @@ export async function fastApiLogin(
   return { response, user: await userFromResponse(response) };
 }
 
+export function fastApiForgotPassword(request: Request, email: string) {
+  return post("/auth/forgot-password", {
+    headers: clientIpHeaders(request),
+    json: { email },
+  });
+}
+
 export async function fastApiCurrentUser(request: Request) {
   const response = await get("/auth/me", { headers: fastApiAuthHeaders(request) });
   return { response, user: await userFromResponse(response) };
