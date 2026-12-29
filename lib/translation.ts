@@ -34,12 +34,23 @@ export const translations = {
         emailPlaceholder: "you@example.com",
         passwordLabel: "Password",
         passwordPlaceholder: "Enter your password",
+        forgotPassword: "Forgot password?",
         submit: "Sign In",
         errors: {
           emailRequired: "Email is required.",
           emailInvalid: "Invalid email address.",
           passwordRequired: "Password is required.",
           generic: "Something went wrong. Please try again.",
+        },
+      },
+      forgotPasswordPage: {
+        title: "Forgot your password?",
+        subtitle: "Enter your account email. We will send you a temporary password.",
+        sent: "If this email has an account, a temporary password is on its way. It works for 15 minutes; also check your spam folder.",
+        submit: "Send temporary password",
+        back: "Back to sign in",
+        errors: {
+          tooMany: "Too many attempts. Please try again in a minute.",
         },
       },
       changePasswordPage: {
@@ -1228,12 +1239,23 @@ export const translations = {
         emailPlaceholder: "email@vidu.com",
         passwordLabel: "Mật khẩu",
         passwordPlaceholder: "Nhập mật khẩu",
+        forgotPassword: "Quên mật khẩu?",
         submit: "Đăng nhập",
         errors: {
           emailRequired: "Vui lòng nhập email.",
           emailInvalid: "Email không hợp lệ.",
           passwordRequired: "Vui lòng nhập mật khẩu.",
           generic: "Đã có lỗi xảy ra. Vui lòng thử lại.",
+        },
+      },
+      forgotPasswordPage: {
+        title: "Quên mật khẩu",
+        subtitle: "Nhập email tài khoản, chúng tôi sẽ gửi cho bạn một mật khẩu tạm.",
+        sent: "Nếu email này có tài khoản, mật khẩu tạm đang được gửi tới. Mật khẩu dùng được trong 15 phút, hãy xem cả thư rác.",
+        submit: "Gửi mật khẩu tạm",
+        back: "Quay lại đăng nhập",
+        errors: {
+          tooMany: "Bạn thử quá nhiều lần. Vui lòng thử lại sau 1 phút.",
         },
       },
       changePasswordPage: {
