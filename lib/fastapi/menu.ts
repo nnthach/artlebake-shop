@@ -15,7 +15,6 @@ export interface StoreFrontMenuProduct extends StoreFrontProduct {
   description: string;
   slug: string;
   daily: {
-    planned_quantity: number;
     remaining_quantity: number;
     status: string;
     available: boolean;
@@ -25,7 +24,6 @@ export interface StoreFrontMenuProduct extends StoreFrontProduct {
     schedules: {
       schedule_id: string;
       date: string;
-      planned_quantity: number;
       remaining_quantity: number;
     }[];
   };
@@ -54,7 +52,6 @@ function isStoreFrontMenuProductResponse(
   const preorder = value.preorder;
   return (
     isRecord(daily) &&
-    typeof daily.planned_quantity === "number" &&
     typeof daily.remaining_quantity === "number" &&
     typeof daily.status === "string" &&
     typeof daily.available === "boolean" &&
@@ -66,7 +63,6 @@ function isStoreFrontMenuProductResponse(
         isRecord(schedule) &&
         typeof schedule.schedule_id === "string" &&
         typeof schedule.date === "string" &&
-        typeof schedule.planned_quantity === "number" &&
         typeof schedule.remaining_quantity === "number",
     )
   );

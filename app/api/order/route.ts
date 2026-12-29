@@ -3,6 +3,7 @@ import {
   getFastApiCheckoutErrorStatus,
   type CheckoutCreateInput,
 } from "@/lib/fastapi/checkout";
+import { cancelCookie } from "@/lib/fastapi/cancel-cookie";
 import { clientIpHeaders } from "@/lib/fastapi/client-ip";
 import { FastApiHttpError } from "@/lib/fastapi/http-client";
 import { NextRequest, NextResponse } from "next/server";
@@ -160,7 +161,7 @@ export async function POST(req: NextRequest) {
         clientIpHeaders(req),
       );
 
-      return NextResponse.json(
+      const response = NextResponse.json(
         {
           success: true,
           data: {
@@ -171,6 +172,10 @@ export async function POST(req: NextRequest) {
         },
         { status: 201, headers: res.headers },
       );
+      if (order.cancel_token) {
+        response.cookies.set(cancelCookie(order.order_code, order.cancel_token));
+      }
+      return response;
     } catch (error) {
       if (!(error instanceof FastApiHttpError)) {
         console.warn("FastAPI checkout creation failed");
