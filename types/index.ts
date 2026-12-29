@@ -25,7 +25,6 @@ export interface BakeryProduct {
   slug: string;
 
   daily: {
-    planned_quantity: number;
     remaining_quantity: number;
     status: StoreInventoryItemStatusEnum;
     available: boolean;
@@ -36,7 +35,6 @@ export interface BakeryProduct {
     schedules: {
       schedule_id: string;
       date: string;
-      planned_quantity: number;
       remaining_quantity: number;
     }[];
   };
@@ -158,7 +156,6 @@ export interface FetchedProductMenu {
   } | null;
 
   daily: {
-    planned_quantity: number;
     remaining_quantity: number;
     status: StoreInventoryItemStatusEnum;
     available: boolean;
@@ -169,7 +166,6 @@ export interface FetchedProductMenu {
     schedules: {
       schedule_id: string;
       date: string;
-      planned_quantity: number;
       remaining_quantity: number;
     }[];
   };
@@ -201,7 +197,6 @@ export interface ProductDetailPage {
   }[];
 
   daily: {
-    planned_quantity: number;
     remaining_quantity: number;
     available: boolean;
   };
@@ -210,7 +205,6 @@ export interface ProductDetailPage {
     schedules: {
       schedule_id: string;
       date: string;
-      planned_quantity: number;
       remaining_quantity: number;
     }[];
   };

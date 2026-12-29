@@ -3,6 +3,7 @@ import {
   cancelCheckoutPayment,
   getFastApiCheckoutErrorStatus,
 } from "@/lib/fastapi/checkout";
+import { cancelCookieName } from "@/lib/fastapi/cancel-cookie";
 import { FastApiHttpError } from "@/lib/fastapi/http-client";
 
 export async function POST(req: NextRequest) {
@@ -27,7 +28,10 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      const result = await cancelCheckoutPayment(String(orderCode));
+      const result = await cancelCheckoutPayment(
+        String(orderCode),
+        req.cookies.get(cancelCookieName(String(orderCode)))?.value,
+      );
       return NextResponse.json(
         {
           success: true,

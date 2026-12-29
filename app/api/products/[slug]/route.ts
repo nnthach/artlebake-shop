@@ -35,7 +35,6 @@ export async function GET(
         slug: product.slug,
         ingredients: product.ingredients,
         daily: {
-          planned_quantity: product.daily.planned_quantity,
           remaining_quantity: product.daily.remaining_quantity,
           available: product.daily.available,
         },

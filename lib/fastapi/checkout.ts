@@ -29,6 +29,7 @@ export interface CheckoutCreatedOrder {
   id: string;
   order_code: string;
   payment_link: string;
+  cancel_token?: string;
 }
 
 export interface CheckoutOrderDetail {
@@ -187,6 +188,9 @@ export async function createCheckoutOrder(
     id: data.id,
     order_code: data.order_code,
     payment_link: data.payment_link,
+    ...(typeof data.cancel_token === "string"
+      ? { cancel_token: data.cancel_token }
+      : {}),
   };
 }
 
@@ -222,9 +226,15 @@ export async function getCheckoutPaymentStatus(orderCode: string) {
   return parseCheckoutPaymentResponse(value);
 }
 
-export async function cancelCheckoutPayment(orderCode: string) {
+export async function cancelCheckoutPayment(
+  orderCode: string,
+  cancelToken?: string,
+) {
   const response = await post("/checkout/cancel-payment", {
-    json: { order_code: orderCode },
+    json: {
+      order_code: orderCode,
+      ...(cancelToken ? { cancel_token: cancelToken } : {}),
+    },
   });
   const value: unknown = await response.json();
   return parseCheckoutPaymentResponse(value);
