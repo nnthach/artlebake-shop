@@ -24,7 +24,8 @@ export interface CancellationReason {
 
 interface CancelOrderModalProps {
   orderCode: string;
-  onConfirm: (reason: string, note: string) => Promise<void>;
+  /** Resolves to false when cancelling failed, so the dialog keeps the input. */
+  onConfirm: (reason: string, note: string) => Promise<boolean>;
 }
 
 const NOTE_MAX_LENGTH = 500;
@@ -69,9 +70,9 @@ export default function CancelOrderModal({
 
   const handleConfirm = async () => {
     setIsSubmitting(true);
-    await onConfirm(code, note.trim());
+    const cancelled = await onConfirm(code, note.trim());
     setIsSubmitting(false);
-    setOpen(false);
+    if (cancelled) setOpen(false);
   };
 
   return (

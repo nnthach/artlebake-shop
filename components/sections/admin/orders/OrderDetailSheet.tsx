@@ -255,9 +255,11 @@ export default function OrderDetailSheet({
           : "Order status updated successfully",
       );
       onUpdated?.();
+      return true;
     } catch (error) {
       console.error("Update order cancelled error:", error);
       await handleActionError();
+      return false;
     } finally {
       setIsUpdating(false);
     }
