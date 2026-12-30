@@ -9,6 +9,7 @@ import { useI18n } from "./I18nContext";
 import {
   authenticatedFetch,
   markAuthSessionChanged,
+  SESSION_EXPIRED_EVENT,
 } from "@/lib/fastapi/auth-fetch";
 
 export interface AuthUser extends UserItem {
@@ -68,6 +69,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       router.replace("/change-password");
     }
   }, [isLoading, pathname, router, user]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    // RolePermission then sends protected pages to the sign-in page.
+    const handleSessionExpired = () => {
+      setUser(null);
+      toast.error(
+        locale === "vi"
+          ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+          : "Your session has expired. Please sign in again.",
+      );
+    };
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () =>
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [user, locale]);
 
   const logout = async () => {
     try {

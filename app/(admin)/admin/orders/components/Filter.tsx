@@ -15,7 +15,6 @@ import { useI18n } from "@/context/I18nContext";
 
 export interface FilterState {
   status: OrderEnum | undefined;
-  sort_by: "created_at" | "full_name";
   order: "asc" | "desc";
   limit: number;
 }
@@ -32,7 +31,6 @@ export const LIMIT_OPTIONS = [
 
 export const DEFAULT_FILTER: FilterState = {
   status: undefined,
-  sort_by: "created_at",
   order: "desc",
   limit: DEFAULT_LIMIT,
 };
@@ -88,17 +86,6 @@ export default function Filter({
     },
   ];
 
-  const sortByOptions: SelectOption<FilterState["sort_by"]>[] = [
-    {
-      label: t("admin.staffsPage.filter.sortByOptions.createdAt"),
-      value: "created_at",
-    },
-    {
-      label: t("admin.staffsPage.filter.sortByOptions.fullname"),
-      value: "full_name",
-    },
-  ];
-
   const orderOptions: SelectOption<FilterState["order"]>[] = [
     { label: t("admin.staffsPage.filter.orderOptions.desc"), value: "desc" },
     { label: t("admin.staffsPage.filter.orderOptions.asc"), value: "asc" },
@@ -106,19 +93,15 @@ export default function Filter({
 
   const activeFilterCount =
     (appliedFilter.status !== undefined ? 1 : 0) +
-    (appliedFilter.sort_by !== DEFAULT_FILTER.sort_by ||
-    appliedFilter.order !== DEFAULT_FILTER.order
-      ? 1
-      : 0) +
+    (appliedFilter.order !== DEFAULT_FILTER.order ? 1 : 0) +
     (appliedFilter.limit !== DEFAULT_FILTER.limit ? 1 : 0);
 
   const isFilterActive =
     appliedFilter.status !== undefined ||
-    appliedFilter.sort_by !== DEFAULT_FILTER.sort_by ||
     appliedFilter.order !== DEFAULT_FILTER.order ||
     appliedFilter.limit !== DEFAULT_FILTER.limit;
   return (
-    <div className="flex items-center gap-3 bg-white">
+    <div className="flex min-w-0 flex-wrap items-center gap-3 bg-white">
       <Popover onOpenChange={(open) => open && setTempFilter(appliedFilter)}>
         <PopoverTrigger asChild>
           <Button
@@ -154,28 +137,6 @@ export default function Filter({
                 }
               >
                 {statusOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid gap-2">
-              <p className="text-sm font-medium leading-none">
-                {t("admin.staffsPage.filter.sortByLabel")}
-              </p>
-              <select
-                className="h-9 w-full rounded-md border px-2 text-sm"
-                value={tempFilter.sort_by}
-                onChange={(event) =>
-                  setTempFilter((previous) => ({
-                    ...previous,
-                    sort_by: event.target.value as FilterState["sort_by"],
-                  }))
-                }
-              >
-                {sortByOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -236,13 +197,13 @@ export default function Filter({
         </PopoverContent>
       </Popover>
 
-      <div className="group relative">
+      <div className="group relative min-w-0">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
         <Input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("admin.orderPage.searchPlaceholder")}
-          className="h-9 w-64 border-primary/30 bg-white pl-8 pr-8 text-sm transition-colors hover:border-primary/50 focus:border-primary focus-visible:border-primary focus-visible:ring-0 focus-visible:ring-offset-0"
+          className="h-9 w-64 max-w-full border-primary/30 bg-white pl-8 pr-8 text-sm transition-colors hover:border-primary/50 focus:border-primary focus-visible:border-primary focus-visible:ring-0 focus-visible:ring-offset-0"
         />
         {search && (
           <button

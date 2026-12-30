@@ -2,6 +2,8 @@
 
 const REFRESH_LOCK_NAME = "artlebake-fastapi-auth-refresh";
 const REFRESH_STATE_KEY = "artlebake-fastapi-auth-refresh-state";
+// Sent when the refresh token is refused, so the user must sign in again.
+export const SESSION_EXPIRED_EVENT = "artlebake-session-expired";
 const AUTHENTICATED_PATHS = new Set([
   "/api/auth/me",
   "/api/auth/signout",
@@ -110,6 +112,10 @@ async function refreshAfterUnauthorized(
           headers: withCsrfToken(new Headers(), "POST"),
         });
         writeRefreshState(response.ok ? "success" : "failed");
+        // A server error is not a refused session: keep the user signed in.
+        if (response.status === 401 || response.status === 403) {
+          window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+        }
         return response.ok ? retry() : originalResponse;
       } catch {
         writeRefreshState("failed");
