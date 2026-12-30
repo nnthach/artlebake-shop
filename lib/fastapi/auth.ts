@@ -96,6 +96,42 @@ export function fastApiForgotPassword(request: Request, email: string) {
   });
 }
 
+/**
+ * Set a new password with the emailed temporary one, in one step for the user:
+ * log in with it, change the password, and log in again (the change ends every
+ * session). Null when only the last login failed: the password is changed.
+ */
+export async function fastApiResetPassword(
+  request: Request,
+  email: string,
+  temporaryPassword: string,
+  newPassword: string,
+) {
+  const { response } = await fastApiLogin(request, email, temporaryPassword);
+  const cookies = new Map(
+    response.headers.getSetCookie().map((cookie) => {
+      const [pair] = cookie.split(";");
+      const separator = pair.indexOf("=");
+      return [pair.slice(0, separator).trim(), pair.slice(separator + 1)];
+    }),
+  );
+  const csrfToken = cookies.get("csrf_token") ?? "";
+
+  await patch("/auth/change-password", {
+    headers: {
+      Cookie: `access_token=${cookies.get("access_token") ?? ""}; csrf_token=${csrfToken}`,
+      "X-CSRF-Token": csrfToken,
+    },
+    json: { current_password: temporaryPassword, new_password: newPassword },
+  });
+
+  try {
+    return await fastApiLogin(request, email, newPassword);
+  } catch {
+    return null;
+  }
+}
+
 export async function fastApiCurrentUser(request: Request) {
   const response = await get("/auth/me", { headers: fastApiAuthHeaders(request) });
   return { response, user: await userFromResponse(response) };

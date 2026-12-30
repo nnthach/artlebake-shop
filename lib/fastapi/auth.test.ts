@@ -5,6 +5,7 @@ import { POST as signIn } from "@/app/api/auth/signin/route";
 import { POST as refresh } from "@/app/api/auth/refresh/route";
 import { PATCH as changePassword } from "@/app/api/auth/change-password/route";
 import { POST as forgotPassword } from "@/app/api/auth/forgot-password/route";
+import { POST as resetPassword } from "@/app/api/auth/reset-password/route";
 import { GET as me } from "@/app/api/auth/me/route";
 import { POST as signOut } from "@/app/api/auth/signout/route";
 
@@ -231,4 +232,91 @@ test("forgot password reports bad input, limits, and outages", async () => {
   for (const body of ["not json", "null", "{}"]) {
     assert.equal((await forgotPassword(forgotPasswordRequest(body))).status, 400);
   }
+});
+
+function resetPasswordRequest(newPassword = "new-password") {
+  return new NextRequest("http://localhost/api/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: user.email,
+      temporaryPassword: "temporary-pass",
+      newPassword,
+    }),
+  });
+}
+
+/** Answers login, change-password, login with these statuses, recording each call. */
+function mockReset(statuses: number[]) {
+  const calls: { path: string; headers: Headers; body: unknown }[] = [];
+  globalThis.fetch = async (input, init) => {
+    const status = statuses[calls.length];
+    calls.push({
+      path: new URL(String(input)).pathname,
+      headers: new Headers(init?.headers),
+      body: JSON.parse(String(init?.body)),
+    });
+    if (status !== 200) {
+      return new Response(JSON.stringify({ success: false }), { status });
+    }
+    return response({ ...user, must_change_password: calls.length === 1 }, [
+      `access_token=access${calls.length}; Path=/; HttpOnly`,
+      `refresh_token=refresh${calls.length}; Path=/auth; HttpOnly`,
+      `csrf_token=csrf${calls.length}; Path=/`,
+    ]);
+  };
+  return calls;
+}
+
+test("reset password changes it and returns only the final session", async () => {
+  setAuthConfiguration();
+  const calls = mockReset([200, 200, 200]);
+
+  const result = await resetPassword(resetPasswordRequest());
+  const cookies = result.headers.getSetCookie();
+
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).data.user.must_change_password, false);
+  assert.deepEqual(
+    calls.map((call) => call.path),
+    ["/auth/login", "/auth/change-password", "/auth/login"],
+  );
+  assert.equal(
+    calls[1].headers.get("cookie"),
+    "access_token=access1; csrf_token=csrf1",
+  );
+  assert.equal(calls[1].headers.get("x-csrf-token"), "csrf1");
+  assert.deepEqual(calls[1].body, {
+    current_password: "temporary-pass",
+    new_password: "new-password",
+  });
+  assert.equal(cookies.length, 3);
+  assert.ok(cookies.every((cookie) => /^\w+=(access|refresh|csrf)3;/.test(cookie)));
+});
+
+test("reset password reports each failure without a session", async () => {
+  setAuthConfiguration();
+  for (const [statuses, expected] of [
+    [[401], 401],
+    [[429], 429],
+    [[200, 400], 400],
+    [[200, 500], 502],
+  ] as const) {
+    mockReset([...statuses]);
+    const result = await resetPassword(resetPasswordRequest());
+    assert.equal(result.status, expected);
+    assert.equal(result.headers.getSetCookie().length, 0);
+  }
+  // too short: refused before the temporary password is used
+  const calls = mockReset([]);
+  assert.equal((await resetPassword(resetPasswordRequest("short"))).status, 400);
+  assert.equal(calls.length, 0);
+});
+
+test("reset password still succeeds when only the last login fails", async () => {
+  setAuthConfiguration();
+  mockReset([200, 200, 429]);
+  const result = await resetPassword(resetPasswordRequest());
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { success: true, data: { user: null } });
 });

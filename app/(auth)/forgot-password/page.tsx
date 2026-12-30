@@ -3,8 +3,12 @@
 import LanguageToggle from "@/components/custom/LanguageToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/context/I18nContext";
+import { markAuthSessionChanged } from "@/lib/fastapi/auth-fetch";
 import {
+  AdminResetPasswordFormData,
+  adminResetPasswordSchema,
   createForgotPasswordSchema,
   ForgotPasswordFormData,
 } from "@/lib/validations/auth";
@@ -12,13 +16,116 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Mail } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 
+const FIELD_CLASS =
+  "border-white/15 bg-white/5 text-white placeholder:text-white/35 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-0 focus-visible:ring-offset-0";
+
+function NewPasswordForm({ email }: { email: string }) {
+  const { t } = useI18n();
+  const { setUser } = useAuth();
+  const router = useRouter();
+  const schema = useMemo(() => adminResetPasswordSchema(t), [t]);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<AdminResetPasswordFormData>({ resolver: zodResolver(schema) });
+
+  const onSubmit = async (data: AdminResetPasswordFormData) => {
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          temporaryPassword: data.currentPassword.trim(),
+          newPassword: data.newPassword,
+        }),
+      });
+
+      if (!res.ok) {
+        const key =
+          {
+            400: "forgotPasswordPage.errors.samePassword",
+            401: "forgotPasswordPage.errors.wrongTemporary",
+            429: "forgotPasswordPage.errors.tooMany",
+          }[res.status] ?? "signinPage.errors.generic";
+        toast.error(t(`authPage.${key}`));
+        return;
+      }
+
+      const { data: result } = await res.json();
+      if (!result.user) {
+        toast.success(t("authPage.forgotPasswordPage.changedSignIn"));
+        router.replace("/signin");
+        return;
+      }
+      setUser(result.user);
+      markAuthSessionChanged(true);
+      toast.success(t("authPage.forgotPasswordPage.changed"));
+      router.replace(
+        result.user.role === "customer"
+          ? "/"
+          : `/${result.user.role}/dashboard`,
+      );
+    } catch {
+      toast.error(t("authPage.signinPage.errors.generic"));
+    }
+  };
+
+  const fields = [
+    ["currentPassword", "temporaryLabel", "text", "off"],
+    ["newPassword", "newLabel", "password", "new-password"],
+    ["confirmPassword", "confirmLabel", "password", "new-password"],
+  ] as const;
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      {fields.map(([name, label, type, autoComplete]) => (
+        <div key={name}>
+          <label
+            htmlFor={name}
+            className="mb-1.5 block text-sm font-medium text-white/80"
+          >
+            {t(`authPage.forgotPasswordPage.${label}`)}
+          </label>
+          <Input
+            id={name}
+            type={type}
+            autoComplete={autoComplete}
+            disabled={isSubmitting}
+            className={FIELD_CLASS}
+            {...register(name)}
+          />
+          {errors[name] && (
+            <p className="mt-1.5 text-xs text-coral-600">
+              {errors[name]?.message}
+            </p>
+          )}
+        </div>
+      ))}
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        className="w-full font-semibold"
+      >
+        {isSubmitting ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          t("authPage.forgotPasswordPage.save")
+        )}
+      </Button>
+    </form>
+  );
+}
+
 export default function ForgotPasswordPage() {
   const { t } = useI18n();
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const schema = useMemo(() => createForgotPasswordSchema(t), [t]);
 
   const {
@@ -36,7 +143,7 @@ export default function ForgotPasswordPage() {
       });
 
       if (res.ok) {
-        setSent(true);
+        setSentTo(data.email);
       } else {
         toast.error(
           t(
@@ -73,14 +180,16 @@ export default function ForgotPasswordPage() {
           </h1>
           <p className="mt-2 text-sm text-white/60" role="status">
             {t(
-              sent
+              sentTo
                 ? "authPage.forgotPasswordPage.sent"
                 : "authPage.forgotPasswordPage.subtitle",
             )}
           </p>
         </div>
 
-        {!sent && (
+        {sentTo ? (
+          <NewPasswordForm email={sentTo} />
+        ) : (
           <form
             onSubmit={handleSubmit(onSubmit)}
             noValidate
@@ -101,7 +210,7 @@ export default function ForgotPasswordPage() {
                   autoComplete="email"
                   placeholder={t("authPage.signinPage.emailPlaceholder")}
                   disabled={isSubmitting}
-                  className="border-white/15 bg-white/5 pl-10 text-white placeholder:text-white/35 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className={`${FIELD_CLASS} pl-10`}
                   {...register("email")}
                 />
               </div>
