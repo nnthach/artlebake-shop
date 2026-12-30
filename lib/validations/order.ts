@@ -3,20 +3,32 @@ import { z } from "zod";
 export const createShippingSchema = (
   t: (path: string) => string,
   fulfillmentMethod: "delivery" | "pickup",
+  // Orders created at the store need no email, and a walk-in may leave no contact.
+  { contact = "full" }: { contact?: "full" | "phone" | "none" } = {},
 ) =>
   z
     .object({
-      name: z.string().min(1, t("orderPage.errors.fullNameRequired")),
+      name:
+        contact === "none"
+          ? z.string()
+          : z.string().trim().min(1, t("orderPage.errors.fullNameRequired")),
 
       phone: z
         .string()
-        .min(1, t("orderPage.errors.phoneRequired"))
-        .regex(/^(0|\+84)\d{9,10}$/, t("orderPage.errors.phoneInvalid")),
+        .trim()
+        .min(contact === "none" ? 0 : 1, t("orderPage.errors.phoneRequired"))
+        .regex(
+          contact === "none" ? /^((0|\+84)\d{9,10})?$/ : /^(0|\+84)\d{9,10}$/,
+          t("orderPage.errors.phoneInvalid"),
+        ),
 
-      email: z
-        .string()
-        .min(1, t("orderPage.errors.emailRequired"))
-        .email(t("orderPage.errors.emailInvalid")),
+      email:
+        contact === "full"
+          ? z
+              .string()
+              .min(1, t("orderPage.errors.emailRequired"))
+              .email(t("orderPage.errors.emailInvalid"))
+          : z.string(),
 
       city: z.string().optional(),
       district: z.string().optional(),

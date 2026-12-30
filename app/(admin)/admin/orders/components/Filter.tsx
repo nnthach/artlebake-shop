@@ -12,9 +12,11 @@ import {
 } from "@/components/ui/popover";
 import { OrderEnum } from "@/enums/order-status.enum";
 import { useI18n } from "@/context/I18nContext";
+import { OrderSource } from "@/types";
 
 export interface FilterState {
   status: OrderEnum | undefined;
+  source: OrderSource | undefined;
   order: "asc" | "desc";
   limit: number;
 }
@@ -31,6 +33,7 @@ export const LIMIT_OPTIONS = [
 
 export const DEFAULT_FILTER: FilterState = {
   status: undefined,
+  source: undefined,
   order: "desc",
   limit: DEFAULT_LIMIT,
 };
@@ -93,13 +96,11 @@ export default function Filter({
 
   const activeFilterCount =
     (appliedFilter.status !== undefined ? 1 : 0) +
+    (appliedFilter.source !== undefined ? 1 : 0) +
     (appliedFilter.order !== DEFAULT_FILTER.order ? 1 : 0) +
     (appliedFilter.limit !== DEFAULT_FILTER.limit ? 1 : 0);
 
-  const isFilterActive =
-    appliedFilter.status !== undefined ||
-    appliedFilter.order !== DEFAULT_FILTER.order ||
-    appliedFilter.limit !== DEFAULT_FILTER.limit;
+  const isFilterActive = activeFilterCount > 0;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-3 bg-white">
       <Popover onOpenChange={(open) => open && setTempFilter(appliedFilter)}>
@@ -141,6 +142,38 @@ export default function Filter({
                     {option.label}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div className="grid gap-2">
+              <label
+                htmlFor="order-source-filter"
+                className="text-sm font-medium leading-none"
+              >
+                {t("admin.orderPage.table.columns.source")}
+              </label>
+              <select
+                id="order-source-filter"
+                className="h-9 w-full rounded-md border px-2 text-sm"
+                value={tempFilter.source ?? ""}
+                onChange={(event) =>
+                  setTempFilter((previous) => ({
+                    ...previous,
+                    source: (event.target.value || undefined) as
+                      | OrderSource
+                      | undefined,
+                  }))
+                }
+              >
+                <option value="">
+                  {t("admin.orderPage.filter.statusOptions.all")}
+                </option>
+                <option value="online">
+                  {t("admin.orderPage.source.online")}
+                </option>
+                <option value="offline">
+                  {t("admin.orderPage.source.offline")}
+                </option>
               </select>
             </div>
 

@@ -327,14 +327,14 @@ export default function OrderDetailSheet({
                     <p className="text-sm text-grey-100">
                       {t("admin.orderDetailSheet.customer.phone")}
                     </p>
-                    <p className="font-semibold">{order.phone}</p>
+                    <p className="font-semibold">{order.phone || "-"}</p>
                   </div>
 
                   <div className="space-y-1 text-sm">
                     <p className="text-sm text-grey-100">
                       {t("admin.orderDetailSheet.customer.email")}
                     </p>
-                    <p className="font-semibold">{order.email}</p>
+                    <p className="font-semibold">{order.email || "-"}</p>
                   </div>
 
                   {order.note && (
@@ -506,7 +506,9 @@ export default function OrderDetailSheet({
                       </p>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold uppercase text-grey-900">
-                          {order.payment_method}
+                          {order.payment_method === "in_store"
+                            ? t("admin.orderPage.source.offline")
+                            : order.payment_method}
                         </span>
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${formatOrderPaymentStatusColor(

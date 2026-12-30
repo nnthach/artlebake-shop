@@ -299,6 +299,44 @@ test("order detail adapts nested legacy relations and numeric VND values", async
   assert.equal(body.data.payments.transaction_id, "pay-ref");
 });
 
+test("creating a store order forwards only known fields and the source filter", async () => {
+  configure();
+  const upstream: { url: string; method?: string; body?: unknown }[] = [];
+  globalThis.fetch = async (input, init) => {
+    upstream.push({
+      url: String(input),
+      method: init?.method,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    return apiResponse({ id: "order-id", order_code: "123", payment_link: null }, 201);
+  };
+
+  const order = {
+    phone: "",
+    payment_method: "in_store",
+    handed_over: true,
+    items: [{ product_id: "p", quantity: 1 }],
+  };
+  const response = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...order, source: "online", total: 1 }),
+    }),
+    ["orders"],
+  );
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).data.order_code, "123");
+  assert.equal(upstream[0].method, "POST");
+  assert.deepEqual(upstream[0].body, order);
+
+  await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/orders?source=offline"),
+    ["orders"],
+  );
+  assert.match(upstream[1].url, /source=offline/);
+});
+
 test("order cancellation forwards only the reason and note", async () => {
   configure();
   let upstream: { url: string; body: unknown } | undefined;

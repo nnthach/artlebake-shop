@@ -80,6 +80,7 @@ const QUERY_FIELDS: Record<string, string[]> = {
     "status",
     "payment_status",
     "order_type",
+    "source",
     "start_date",
     "end_date",
     "search",
@@ -337,6 +338,30 @@ function routePlan(
         method,
         query,
         adapter: "order-list",
+      };
+    }
+    if (rest.length === 0 && method === "POST") {
+      return {
+        route: "orders",
+        method,
+        json: isRecord(body)
+          ? pick(body, [
+              "name",
+              "phone",
+              "fulfillment_method",
+              "address",
+              "city",
+              "district",
+              "ward",
+              "note",
+              "order_type",
+              "preorder_date_id",
+              "payment_method",
+              "handed_over",
+              "locale",
+              "items",
+            ])
+          : undefined,
       };
     }
     if (rest[0] === "cancellation-reasons" && rest.length === 1 && method === "GET") {

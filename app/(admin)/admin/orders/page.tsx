@@ -25,6 +25,7 @@ import {
   formatOrderType,
   formatOrderTypeColor,
 } from "@/utils/format-status";
+import CreateOrderModal from "@/components/sections/admin/orders/CreateOrderModal";
 import OrderDetailSheet from "@/components/sections/admin/orders/OrderDetailSheet";
 import OrderFilter, {
   DEFAULT_FILTER,
@@ -55,6 +56,9 @@ export default function AdminOrderPage() {
       const params = new URLSearchParams();
       if (appliedFilter.status !== undefined) {
         params.set("status", appliedFilter.status);
+      }
+      if (appliedFilter.source !== undefined) {
+        params.set("source", appliedFilter.source);
       }
       params.set("sort_by", "created_at");
       params.set("order", appliedFilter.order);
@@ -122,7 +126,7 @@ export default function AdminOrderPage() {
 
       <div className="rounded-xl border border-zinc-100 bg-white shadow-md">
         {/* Card header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-4">
           <OrderFilter
             appliedFilter={appliedFilter}
             tempFilter={tempFilter}
@@ -132,6 +136,7 @@ export default function AdminOrderPage() {
             onApply={handleApply}
             onClearFilter={handleClearFilter}
           />
+          <CreateOrderModal onCreated={fetchOrders} />
         </div>
 
         {/* Table */}
@@ -149,6 +154,9 @@ export default function AdminOrderPage() {
               </TableHead>
               <TableHead className="">
                 {t("admin.orderPage.table.columns.orderType")}
+              </TableHead>
+              <TableHead className="">
+                {t("admin.orderPage.table.columns.source")}
               </TableHead>
 
               <TableHead className="">
@@ -169,7 +177,7 @@ export default function AdminOrderPage() {
             {isLoading ? (
               <TableRow>
                 <TableCell
-                  colSpan={8}
+                  colSpan={9}
                   className="py-20 text-center text-muted-foreground"
                 >
                   <Loader2 className="h-6 w-6 animate-spin mx-auto" />
@@ -177,7 +185,7 @@ export default function AdminOrderPage() {
               </TableRow>
             ) : hasError ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-20 text-center">
+                <TableCell colSpan={9} className="py-20 text-center">
                   <div className="flex flex-col items-center gap-3">
                     <p className="text-sm text-red-600">
                       {t("admin.orderPage.loadError")}
@@ -191,7 +199,7 @@ export default function AdminOrderPage() {
             ) : orders.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={8}
+                  colSpan={9}
                   className="py-20 text-center text-muted-foreground"
                 >
                   <div className="flex flex-col items-center gap-3">
@@ -229,6 +237,9 @@ export default function AdminOrderPage() {
                         )}`,
                       )}
                     </span>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {t(`admin.orderPage.source.${order.source ?? "online"}`)}
                   </TableCell>
                   <TableCell>
                     <span
