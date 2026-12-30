@@ -10,7 +10,6 @@ import {
   Tag,
   Truck,
   User,
-  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -30,9 +29,13 @@ import {
   formatOrderStatusColor,
   formatOrderTypeColor,
 } from "@/utils/format-status";
+import CancelOrderModal, {
+  type CancellationReason,
+} from "@/components/sections/admin/orders/CancelOrderModal";
 import { useI18n } from "@/context/I18nContext";
 import { formatDateReverse, formatDateTime } from "@/utils/format-date";
 import { OrderEnum } from "@/enums/order-status.enum";
+import { canCancelOrder, canMarkDelivered } from "@/utils/order-actions";
 import toast from "react-hot-toast";
 
 interface ProductTranslation {
@@ -106,6 +109,8 @@ interface OrderDetail {
   confirmed_at: string | null;
   delivered_at: string | null;
   cancelled_at: string | null;
+  cancellation_reason: CancellationReason | null;
+  cancellation_note: string | null;
   created_at: string;
   updated_at: string;
 
@@ -172,10 +177,25 @@ export default function OrderDetailSheet({
     fetchOrder();
   }, [open, orderId, locale, t]);
 
+  // A refused action must not replace the order on screen with the load error.
+  // Reload quietly instead: the order may have changed since it was opened.
+  const handleActionError = async () => {
+    toast.error(t("admin.orderDetailSheet.state.updateError"));
+
+    try {
+      const response = await fetch(
+        `/api/admin/orders/${orderId}?locale=${locale}`,
+      );
+      const data = await response.json();
+      if (response.ok && data.success) setOrder(data.data);
+    } catch (reloadError) {
+      console.error("Reload admin order detail error:", reloadError);
+    }
+  };
+
   const handleDelivered = async (orderId: string) => {
     try {
       setIsUpdating(true);
-      setError(null);
 
       const response = await fetch(`/api/admin/orders/${orderId}/delivered`, {
         method: "PATCH",
@@ -206,19 +226,20 @@ export default function OrderDetailSheet({
       );
     } catch (error) {
       console.error("Update order delivered error:", error);
-      setError(t("admin.orderDetailSheet.state.error"));
+      await handleActionError();
     } finally {
       setIsUpdating(false);
     }
   };
 
-  const handleCancelled = async (orderId: string) => {
+  const handleCancelled = async (reason: string, note: string) => {
     try {
       setIsUpdating(true);
-      setError(null);
 
       const response = await fetch(`/api/admin/orders/${orderId}/cancelled`, {
         method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason, note: note || null }),
       });
 
       const data = await response.json();
@@ -227,15 +248,7 @@ export default function OrderDetailSheet({
         throw new Error(data.error || "Failed to update order status");
       }
 
-      setOrder((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: OrderEnum.Cancelled,
-              cancelled_at: data.data.cancelled_at,
-            }
-          : prev,
-      );
+      setOrder(data.data);
       toast.success(
         locale === "vi"
           ? "Cập nhật trạng thái đơn hàng thành công"
@@ -244,7 +257,7 @@ export default function OrderDetailSheet({
       onUpdated?.();
     } catch (error) {
       console.error("Update order cancelled error:", error);
-      setError(t("admin.orderDetailSheet.state.error"));
+      await handleActionError();
     } finally {
       setIsUpdating(false);
     }
@@ -328,6 +341,20 @@ export default function OrderDetailSheet({
                         {t("admin.orderDetailSheet.customer.note")}
                       </p>
                       <p className="font-semibold">{order.note}</p>
+                    </div>
+                  )}
+
+                  {order.cancellation_reason && (
+                    <div className="col-span-2 space-y-1 text-sm">
+                      <p className="text-sm text-grey-100">
+                        {t("admin.orderDetailSheet.customer.cancellationReason")}
+                      </p>
+                      <p className="font-semibold text-red-600">
+                        {order.cancellation_reason.name[locale]}
+                      </p>
+                      {order.cancellation_note && (
+                        <p className="break-words">{order.cancellation_note}</p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -417,7 +444,8 @@ export default function OrderDetailSheet({
                       )}
                     </span>
                   </div>
-                  {order.order_type !== "available" && (
+                  {(order.order_type === "preorder" ||
+                    order.fulfillment_method === "delivery") && (
                     <div className="grid grid-cols-1 gap-4">
                       {/* Preorder Schedule Date (Hiển thị nếu là đơn preorder và có ngày giao/nhận) */}
                       {order.order_type === "preorder" &&
@@ -542,32 +570,28 @@ export default function OrderDetailSheet({
               </section>
             </div>
 
-            <SheetFooter className="flex w-full flex-row items-center justify-between border-t px-6 py-4">
-              {order.status !== OrderEnum.Cancelled && (
-                <Button
-                  disabled={isUpdating}
-                  onClick={() => handleCancelled(order.id)}
-                  type="button"
-                  variant="outline"
-                  className="gap-2"
-                >
-                  <X className="h-4 w-4" />
-                  {t("admin.orderDetailSheet.footer.cancel")}
-                </Button>
-              )}
+            {(canCancelOrder(order) || canMarkDelivered(order)) && (
+              <SheetFooter className="flex w-full flex-row items-center justify-between border-t px-6 py-4">
+                {canCancelOrder(order) && (
+                  <CancelOrderModal
+                    orderCode={order.order_code}
+                    onConfirm={handleCancelled}
+                  />
+                )}
 
-              {order.status !== OrderEnum.Delivered && (
-                <Button
-                  disabled={isUpdating}
-                  onClick={() => handleDelivered(order.id)}
-                  type="button"
-                  className="gap-2"
-                >
-                  <Check className="h-4 w-4" />
-                  {t("admin.orderDetailSheet.footer.delivered")}
-                </Button>
-              )}
-            </SheetFooter>
+                {canMarkDelivered(order) && (
+                  <Button
+                    disabled={isUpdating}
+                    onClick={() => handleDelivered(order.id)}
+                    type="button"
+                    className="gap-2"
+                  >
+                    <Check className="h-4 w-4" />
+                    {t("admin.orderDetailSheet.footer.delivered")}
+                  </Button>
+                )}
+              </SheetFooter>
+            )}
           </>
         ) : (
           <div className="p-6 text-sm text-muted-foreground">

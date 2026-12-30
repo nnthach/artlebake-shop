@@ -29,7 +29,7 @@ export const RolePermission: React.FC<RolePermissionProps> = ({
     if (isLoading) return;
 
     if (!user) {
-      router.replace("/");
+      router.replace("/signin");
       return;
     }
 

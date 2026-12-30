@@ -2,6 +2,7 @@
 
 import { authenticatedFetch as fetch } from "@/lib/fastapi/auth-fetch";
 import AdminPagination from "@/components/custom/AdminPagination";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "@/context/I18nContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { usePagination } from "@/hooks/usePagination";
@@ -35,6 +36,8 @@ export default function AdminOrderPage() {
   const { t } = useI18n();
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const latestRequest = useRef(0);
   const [appliedFilter, setAppliedFilter] =
     useState<FilterState>(DEFAULT_FILTER);
   const [tempFilter, setTempFilter] = useState<FilterState>(DEFAULT_FILTER);
@@ -42,45 +45,49 @@ export default function AdminOrderPage() {
     usePagination();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 500);
-  const isFirstSearch = useRef(true);
 
-  // fetch orders from API
-  const fetchOrders = useCallback(
-    async (filter: FilterState = appliedFilter, pageNum: number = page) => {
-      try {
-        setIsLoading(true);
+  const fetchOrders = useCallback(async () => {
+    // Only the newest request may update the table.
+    const request = ++latestRequest.current;
+    setIsLoading(true);
 
-        // get param
-        const params = new URLSearchParams();
-        if (filter.status !== undefined) {
-          params.set("status", filter.status);
-        }
-        params.set("sort_by", filter.sort_by);
-        params.set("order", filter.order);
-        params.set("page", String(pageNum));
-        params.set("limit", String(filter.limit));
-        if (debouncedSearch) {
-          params.set("search", debouncedSearch);
-        }
-
-        // call api
-        const res = await fetch(`/api/admin/orders?${params.toString()}`);
-        if (!res.ok) throw new Error("Failed to fetch orders");
-        const data = await res.json();
-
-        // check
-        if (data.success && data.data) {
-          setOrders(data.data);
-          setPagination(data.pagination ?? null);
-        }
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setIsLoading(false);
+    try {
+      const params = new URLSearchParams();
+      if (appliedFilter.status !== undefined) {
+        params.set("status", appliedFilter.status);
       }
-    },
-    [appliedFilter, page, debouncedSearch, setPagination],
-  );
+      params.set("sort_by", "created_at");
+      params.set("order", appliedFilter.order);
+      params.set("page", String(page));
+      params.set("limit", String(appliedFilter.limit));
+      if (debouncedSearch) {
+        params.set("search", debouncedSearch);
+      }
+
+      const res = await fetch(`/api/admin/orders?${params.toString()}`);
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error("Failed to fetch orders");
+      if (request !== latestRequest.current) return;
+
+      // The last order of the last page may have just left this filter.
+      const totalPages = data.pagination?.total_pages ?? 0;
+      if (totalPages > 0 && page > totalPages) {
+        setPage(totalPages);
+        return;
+      }
+
+      setOrders(data.data);
+      setPagination(data.pagination ?? null);
+      setHasError(false);
+    } catch (error) {
+      if (request !== latestRequest.current) return;
+      console.error(error);
+      setOrders([]);
+      setPagination(null);
+      setHasError(true);
+    }
+    setIsLoading(false);
+  }, [appliedFilter, page, debouncedSearch, setPage, setPagination]);
 
   useEffect(() => {
     fetchOrders();
@@ -88,26 +95,18 @@ export default function AdminOrderPage() {
 
   // reset to page 1 whenever the (debounced) search term changes
   useEffect(() => {
-    if (isFirstSearch.current) {
-      isFirstSearch.current = false;
-      return;
-    }
-    resetPage();
-    fetchOrders(appliedFilter, 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch]);
+    setPage(1);
+  }, [debouncedSearch, setPage]);
 
   const handleApply = () => {
     setAppliedFilter(tempFilter);
     resetPage();
-    fetchOrders(tempFilter, 1);
   };
 
   const handleClearFilter = () => {
     setAppliedFilter(DEFAULT_FILTER);
     setTempFilter(DEFAULT_FILTER);
     resetPage();
-    fetchOrders(DEFAULT_FILTER, 1);
   };
 
   return (
@@ -174,6 +173,19 @@ export default function AdminOrderPage() {
                   className="py-20 text-center text-muted-foreground"
                 >
                   <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                </TableCell>
+              </TableRow>
+            ) : hasError ? (
+              <TableRow>
+                <TableCell colSpan={8} className="py-20 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <p className="text-sm text-red-600">
+                      {t("admin.orderPage.loadError")}
+                    </p>
+                    <Button variant="outline" size="sm" onClick={fetchOrders}>
+                      {t("admin.orderPage.retry")}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : orders.length === 0 ? (
@@ -252,7 +264,7 @@ export default function AdminOrderPage() {
                     <div className="flex items-center justify-end gap-2">
                       <OrderDetailSheet
                         orderId={order.id}
-                        onUpdated={() => fetchOrders()}
+                        onUpdated={fetchOrders}
                       />
                     </div>
                   </TableCell>

@@ -299,6 +299,28 @@ test("order detail adapts nested legacy relations and numeric VND values", async
   assert.equal(body.data.payments.transaction_id, "pay-ref");
 });
 
+test("order cancellation forwards only the reason and note", async () => {
+  configure();
+  let upstream: { url: string; body: unknown } | undefined;
+  globalThis.fetch = async (input, init) => {
+    upstream = { url: String(input), body: JSON.parse(String(init?.body)) };
+    return apiResponse({ id: "order-id", total: "120000", items: [] });
+  };
+
+  const response = await proxyFastApiAdminRequest(
+    new NextRequest("http://localhost/api/fastapi-admin/orders/order-id/cancelled", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "other", note: "Khách đổi ý", status: "paid" }),
+    }),
+    ["orders", "order-id", "cancelled"],
+  );
+
+  assert.match(upstream?.url ?? "", /\/orders\/order-id\/cancelled$/);
+  assert.deepEqual(upstream?.body, { reason: "other", note: "Khách đổi ý" });
+  assert.equal((await response.json()).data.total, 120000);
+});
+
 test("upload forwards multipart and auth headers without setting content type", async () => {
   configure();
   let upstreamBody: BodyInit | null | undefined;

@@ -339,6 +339,9 @@ function routePlan(
         adapter: "order-list",
       };
     }
+    if (rest[0] === "cancellation-reasons" && rest.length === 1 && method === "GET") {
+      return { route: "orders/cancellation-reasons", method };
+    }
     if (rest.length === 1 && method === "GET") {
       return {
         route: `orders/${rest[0]}`,
@@ -352,7 +355,15 @@ function routePlan(
       method === "PATCH" &&
       ["delivered", "cancelled"].includes(rest[1])
     ) {
-      return { route: `orders/${rest[0]}/${rest[1]}`, method };
+      return {
+        route: `orders/${rest[0]}/${rest[1]}`,
+        method,
+        json:
+          rest[1] === "cancelled" && isRecord(body)
+            ? pick(body, ["reason", "note"])
+            : undefined,
+        adapter: "order-detail",
+      };
     }
     return null;
   }

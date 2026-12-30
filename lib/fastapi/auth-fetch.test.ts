@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { authenticatedFetch } from "./auth-fetch";
+import { authenticatedFetch, SESSION_EXPIRED_EVENT } from "./auth-fetch";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -14,7 +14,10 @@ const originalDocument = Object.getOwnPropertyDescriptor(
   "document",
 );
 
+const windowEvents: string[] = [];
+
 function installBrowserGlobals() {
+  windowEvents.length = 0;
   const values = new Map<string, string>();
   const lockQueue: Promise<unknown>[] = [];
   const locks = {
@@ -38,6 +41,7 @@ function installBrowserGlobals() {
     configurable: true,
     value: {
       location: { origin: "http://localhost" },
+      dispatchEvent: (event: Event) => windowEvents.push(event.type),
       localStorage: {
         getItem: (key: string) => values.get(key) ?? null,
         setItem: (key: string, value: string) => values.set(key, value),
@@ -139,6 +143,25 @@ test("a retried 401 does not trigger a second refresh", async () => {
   assert.equal(response.status, 401);
   assert.equal(authRequests, 2);
   assert.equal(refreshRequests, 1);
+});
+
+test("only a refused refresh token ends the session", async () => {
+  for (const [refreshStatus, expected] of [
+    [401, [SESSION_EXPIRED_EVENT]],
+    [403, [SESSION_EXPIRED_EVENT]],
+    [502, []],
+    [200, []],
+  ] as const) {
+    installBrowserGlobals();
+    globalThis.fetch = async (input) =>
+      new Response(null, {
+        status: String(input) === "/api/auth/refresh" ? refreshStatus : 401,
+      });
+
+    await authenticatedFetch("/api/admin/orders");
+
+    assert.deepEqual(windowEvents, expected, `refresh ${refreshStatus}`);
+  }
 });
 
 test("admin 401s refresh through the auth proxy and retry only once", async () => {

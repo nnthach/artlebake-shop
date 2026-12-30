@@ -1035,6 +1035,9 @@ export const translations = {
           title: "Order Management",
           subtitle: "Manage and track all orders in one place",
         },
+        empty: "No orders found",
+        loadError: "Could not load orders",
+        retry: "Try again",
         filter: {
           statusLabel: "Status",
           sortByLabel: "Sort By",
@@ -1095,6 +1098,18 @@ export const translations = {
           },
         },
       },
+      cancelOrderModal: {
+        title: "Cancel order",
+        description: "Order #{orderCode} will be cancelled and its items returned to stock. This cannot be undone.",
+        loadError: "Could not load the reasons",
+        retry: "Try again",
+        reason: "Reason",
+        reasonPlaceholder: "Choose a reason",
+        note: "Details",
+        notePlaceholder: "Add details if needed",
+        back: "Go back",
+        confirm: "Confirm cancellation",
+      },
       orderDetailSheet: {
         header: {
           title: "Order #{orderCode}",
@@ -1107,6 +1122,7 @@ export const translations = {
           store: "Store",
           deliveryAddress: "Delivery address",
           note: "Note",
+          cancellationReason: "Cancellation reason",
         },
         items: {
           title: "Products ({count})",
@@ -1135,6 +1151,7 @@ export const translations = {
           delivered: "Mark as delivered",
         },
         state: {
+          updateError: "Could not update the order. Please check its current status.",
           loading: "Loading...",
           error: "Unable to load order information",
           empty: "No data available.",
@@ -2260,6 +2277,8 @@ export const translations = {
           },
         },
         searchPlaceholder: "Tên khách hàng hoặc mã đơn hàng...",
+        loadError: "Không tải được danh sách đơn hàng",
+        retry: "Thử lại",
         empty: "Không tìm thấy đơn hàng nào",
         showing: "Hiển thị",
         order: "đơn hàng",
@@ -2301,6 +2320,18 @@ export const translations = {
           },
         },
       },
+      cancelOrderModal: {
+        title: "Hủy đơn hàng",
+        description: "Đơn #{orderCode} sẽ bị hủy và bánh được trả về kho. Không thể hoàn tác.",
+        loadError: "Không tải được danh sách lý do",
+        retry: "Thử lại",
+        reason: "Lý do hủy",
+        reasonPlaceholder: "Chọn lý do",
+        note: "Chi tiết",
+        notePlaceholder: "Ghi thêm nếu cần",
+        back: "Quay lại",
+        confirm: "Xác nhận hủy",
+      },
       orderDetailSheet: {
         header: {
           title: "Đơn hàng #{orderCode}",
@@ -2313,6 +2344,7 @@ export const translations = {
           store: "Cửa hàng",
           deliveryAddress: "Địa chỉ giao hàng",
           note: "Ghi chú",
+          cancellationReason: "Lý do hủy",
         },
         items: {
           title: "Danh sách sản phẩm ({count})",
@@ -2341,6 +2373,7 @@ export const translations = {
           delivered: "Đã giao hàng",
         },
         state: {
+          updateError: "Không cập nhật được đơn hàng. Vui lòng xem lại trạng thái đơn.",
           loading: "Đang tải...",
           error: "Không thể tải thông tin đơn hàng",
           empty: "Chưa có dữ liệu.",
