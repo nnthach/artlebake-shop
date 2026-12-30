@@ -316,6 +316,7 @@ export interface OrderItem {
   status: OrderStatusEnum;
   payment_status: PaymentStatusEnum;
   order_type: OrderTypeEnum;
+  source: OrderSource;
   fulfillment_method: FulfillmentMethodEnum;
   preorder_date_id: string | null;
   name: string;
@@ -340,6 +341,7 @@ export interface OrderItem {
 }
 
 export type OrderTypeEnum = "available" | "preorder";
+export type OrderSource = "online" | "offline";
 export type FulfillmentMethodEnum = "delivery" | "pickup";
 
 export type OrderStatusEnum =
