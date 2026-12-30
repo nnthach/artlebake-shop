@@ -61,7 +61,7 @@ test("a later delivery uses the schedule", () => {
     payment: "in_store",
     locale: "vi",
     lines: orderLines([cake("a", 0, 3)], { a: 1 }, "s1"),
-    customer: { name: "Lan", phone: "0901234567", address: "1 A", city: "C", district: "D", ward: "W" },
+    customer: { name: "Lan", phone: "0901234567", address: "1 A", city: "C", ward: "W" },
   });
   assert.equal(payload.fulfillment_method, "delivery");
   assert.equal(payload.order_type, "preorder");
@@ -71,7 +71,7 @@ test("a later delivery uses the schedule", () => {
 
 test("contact rules: web needs email, later orders need a phone, walk-ins need nothing", () => {
   const form = (values: object) => ({
-    name: "", phone: "", email: "", city: "", district: "", ward: "", address: "",
+    name: "", phone: "", email: "", city: "", ward: "", address: "",
     note: "", paymentMethod: "", ...values,
   });
   const valid = (contact: "full" | "phone" | "none", values: object) =>

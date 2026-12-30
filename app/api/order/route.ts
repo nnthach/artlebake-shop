@@ -45,7 +45,6 @@ export async function POST(req: NextRequest) {
       address,
       note,
       city,
-      district,
       ward,
       preorder_date_id,
       order_type,
@@ -68,7 +67,7 @@ export async function POST(req: NextRequest) {
     // 1.2 check delivery info
     if (
       fulfillment_method === "delivery" &&
-      (!address || !city || !district || !ward)
+      (!address || !city || !ward)
     ) {
       return NextResponse.json(
         {
@@ -149,7 +148,6 @@ export async function POST(req: NextRequest) {
           address,
           note,
           city,
-          district,
           ward,
           preorder_date_id,
           order_type,

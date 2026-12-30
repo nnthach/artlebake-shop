@@ -67,7 +67,6 @@ interface AdminOrderInput {
     note?: string;
     address?: string;
     city?: string;
-    district?: string;
     ward?: string;
   };
 }
@@ -91,7 +90,6 @@ export function adminOrderPayload({
       ? {
           address: customer.address,
           city: customer.city,
-          district: customer.district,
           ward: customer.ward,
         }
       : {}),

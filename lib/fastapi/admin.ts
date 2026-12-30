@@ -351,7 +351,6 @@ function routePlan(
               "fulfillment_method",
               "address",
               "city",
-              "district",
               "ward",
               "note",
               "order_type",

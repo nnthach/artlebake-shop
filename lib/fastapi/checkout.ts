@@ -12,7 +12,6 @@ export interface CheckoutCreateInput {
   address: string;
   note: string;
   city: string;
-  district: string;
   ward: string;
   preorder_date_id: string | null;
   order_type: OrderType;
@@ -159,7 +158,6 @@ export async function createCheckoutOrder(
     fulfillment_method: input.fulfillment_method,
     address: input.address,
     city: input.city,
-    district: input.district,
     ward: input.ward,
     note: input.note,
     order_type: input.order_type,

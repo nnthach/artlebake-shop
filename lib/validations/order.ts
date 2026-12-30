@@ -31,7 +31,6 @@ export const createShippingSchema = (
           : z.string(),
 
       city: z.string().optional(),
-      district: z.string().optional(),
       ward: z.string().optional(),
       address: z.string().optional(),
 
@@ -47,14 +46,6 @@ export const createShippingSchema = (
             code: "custom",
             path: ["city"],
             message: t("orderPage.errors.cityRequired"),
-          });
-        }
-
-        if (!data.district) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["district"],
-            message: t("orderPage.errors.districtRequired"),
           });
         }
 

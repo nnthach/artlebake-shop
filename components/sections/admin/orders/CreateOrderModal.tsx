@@ -55,7 +55,6 @@ const EMPTY_FORM: ShippingFormData = {
   phone: "",
   email: "",
   city: "",
-  district: "",
   ward: "",
   address: "",
   note: "",
@@ -388,7 +387,6 @@ function CreateOrderForm({
     clearErrors();
     // The address selects start empty each time they are shown.
     setValue("city", "");
-    setValue("district", "");
     setValue("ward", "");
   };
 
@@ -468,7 +466,7 @@ function CreateOrderForm({
     [
       t("admin.createOrderModal.address"),
       mode === "delivery"
-        ? [customer.address, customer.ward, customer.district, customer.city]
+        ? [customer.address, customer.ward, customer.city]
             .filter(Boolean)
             .join(", ")
         : "",

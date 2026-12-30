@@ -59,7 +59,6 @@ export default function OrderPage() {
       phone: "",
       email: "",
       city: "",
-      district: "",
       ward: "",
       address: "",
       note: "",
@@ -100,7 +99,6 @@ export default function OrderPage() {
     address: data.address,
     note: data.note,
     city: data.city,
-    district: data.district,
     ward: data.ward,
     subtotal: totalPrice,
     shipping_fee: shippingFee,
@@ -228,7 +226,6 @@ export default function OrderPage() {
 
                         if (method === "pickup") {
                           setValue("city", "");
-                          setValue("district", "");
                           setValue("ward", "");
                           setValue("address", "");
                         }
