@@ -34,7 +34,7 @@ import CancelOrderModal, {
 } from "@/components/sections/admin/orders/CancelOrderModal";
 import { useI18n } from "@/context/I18nContext";
 import { formatDateReverse, formatDateTime } from "@/utils/format-date";
-import { OrderEnum } from "@/enums/order-status.enum";
+import { OrderEnum, PaymentStatusEnum } from "@/enums/order-status.enum";
 import { canCancelOrder, canMarkDelivered } from "@/utils/order-actions";
 import toast from "react-hot-toast";
 
@@ -579,6 +579,11 @@ export default function OrderDetailSheet({
                 {canCancelOrder(order) && (
                   <CancelOrderModal
                     orderCode={order.order_code}
+                    refund={
+                      order.payment_status === PaymentStatusEnum.Paid
+                        ? formatPrice(order.total)
+                        : null
+                    }
                     onConfirm={handleCancelled}
                   />
                 )}

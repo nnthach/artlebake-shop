@@ -15,6 +15,7 @@ const cake = (id: string, today: number, later: number): SellableProduct => ({
   name: id,
   price: 49000,
   image_url: [],
+  category: { id: "c", name: { vi: "Bánh", en: "Cake" } },
   daily: { remaining_quantity: today, available: today > 0 },
   preorder: {
     available: later > 0,
@@ -37,7 +38,7 @@ test("each date sells its own stock, and lines never exceed it", () => {
   assert.deepEqual(quantities("s1"), [["a", 1], ["b", 2]]);
 });
 
-test("a paid walk-in sale is handed over; an unpaid one is not", () => {
+test("a walk-in sale needs no contact and keeps the chosen payment", () => {
   const lines = orderLines([cake("a", 3, 0)], { a: 2 }, TODAY);
   const input = { mode: "now", date: TODAY, locale: "vi", lines, customer } as const;
   assert.deepEqual(adminOrderPayload({ ...input, payment: "in_store" }), {
@@ -47,14 +48,13 @@ test("a paid walk-in sale is handed over; an unpaid one is not", () => {
     order_type: "available",
     preorder_date_id: null,
     payment_method: "in_store",
-    handed_over: true,
     locale: "vi",
     items: [{ product_id: "a", quantity: 2 }],
   });
-  assert.equal(adminOrderPayload({ ...input, payment: "payos" }).handed_over, false);
+  assert.equal(adminOrderPayload({ ...input, payment: "payos" }).payment_method, "payos");
 });
 
-test("a later delivery uses the schedule and is not handed over", () => {
+test("a later delivery uses the schedule", () => {
   const payload = adminOrderPayload({
     mode: "delivery",
     date: "s1",
@@ -67,7 +67,6 @@ test("a later delivery uses the schedule and is not handed over", () => {
   assert.equal(payload.order_type, "preorder");
   assert.equal(payload.preorder_date_id, "s1");
   assert.equal(payload.address, "1 A");
-  assert.equal(payload.handed_over, false);
 });
 
 test("contact rules: web needs email, later orders need a phone, walk-ins need nothing", () => {

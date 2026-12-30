@@ -3,6 +3,7 @@ export interface SellableProduct {
   name: string;
   price: number | null;
   image_url: string[];
+  category: { id: string; name: { vi: string; en: string } };
   daily: { remaining_quantity: number; available: boolean };
   preorder: {
     available: boolean;
@@ -97,8 +98,6 @@ export function adminOrderPayload({
     order_type: date === TODAY ? "available" : "preorder",
     preorder_date_id: date === TODAY ? null : date,
     payment_method: payment,
-    // Paid and in the customer's hands: nothing is left to do for this order.
-    handed_over: mode === "now" && payment === "in_store",
     locale,
     items: lines.map(({ product, quantity }) => ({
       product_id: product.id,

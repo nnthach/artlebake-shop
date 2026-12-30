@@ -24,6 +24,8 @@ export interface CancellationReason {
 
 interface CancelOrderModalProps {
   orderCode: string;
+  /** The amount to give back when the customer already paid at the store. */
+  refund: string | null;
   /** Resolves to false when cancelling failed, so the dialog keeps the input. */
   onConfirm: (reason: string, note: string) => Promise<boolean>;
 }
@@ -32,6 +34,7 @@ const NOTE_MAX_LENGTH = 500;
 
 export default function CancelOrderModal({
   orderCode,
+  refund,
   onConfirm,
 }: CancelOrderModalProps) {
   const { t, locale } = useI18n();
@@ -98,6 +101,12 @@ export default function CancelOrderModal({
             )}
           </DialogDescription>
         </DialogHeader>
+
+        {refund && (
+          <p className="rounded-md border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800">
+            {t("admin.cancelOrderModal.refund").replace("{amount}", refund)}
+          </p>
+        )}
 
         {hasLoadError ? (
           <div className="flex items-center justify-between gap-3 text-sm text-red-600">

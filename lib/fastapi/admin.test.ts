@@ -314,7 +314,6 @@ test("creating a store order forwards only known fields and the source filter", 
   const order = {
     phone: "",
     payment_method: "in_store",
-    handed_over: true,
     items: [{ product_id: "p", quantity: 1 }],
   };
   const response = await proxyFastApiAdminRequest(

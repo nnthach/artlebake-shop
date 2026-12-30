@@ -357,7 +357,6 @@ function routePlan(
               "order_type",
               "preorder_date_id",
               "payment_method",
-              "handed_over",
               "locale",
               "items",
             ])
